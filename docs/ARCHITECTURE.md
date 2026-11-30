@@ -40,7 +40,7 @@ with a different pair; emergency stop remains available.
 
 The setup entrypoint dispatches to `backend.installer(robot)`. Today, the install
 recipe supports G1/SONIC on the documented Orin NX configurations: JP5 packages
-and the separate [JP6 source installation](JETPACK6.md). Installing an
+and the separate [JP6 runtime-package/source installation](JETPACK6.md). Installing an
 adapter is not permission to start it. Boot runs the idle API/UI; connection,
 posture preparation and policy start remain separate manual actions.
 
@@ -56,7 +56,7 @@ and protected output. Recording, processing and replay do not require browser re
 Planner movement and Pose tracking retain their input freshness checks.
 Normal replay completion or user stop returns to Planner; execution faults use the
 protected exit. A new WBC must explicitly integrate the protected writer and owned
-process lifecycle. See [Lab](../lab/README.md), [replay](SONIC_REFERENCE_REPLAY.md)
+process lifecycle. See [Lab](../lab/README_en.md), [replay](SONIC_REFERENCE_REPLAY_en.md)
 and [protection](WBC_PROTECTION.rst).
 
 ## Console robot / WBC selection

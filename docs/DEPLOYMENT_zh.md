@@ -94,8 +94,8 @@ systemctl --user start onboardmimic.service onboardmimic-console.service
 | 页面操作 | 发生什么 | 成功标志 |
 | --- | --- | --- |
 | **连接服务** | 检查反馈，按需释放宇树原运动模式，启动本项目桥接；不会回正 | 显示“控制服务已连接”，“准备姿态”可用 |
-| **准备姿态** | 从当前关节位置向默认姿态插值约 3 秒 | 状态变为 prepared，现场姿态正确 |
-| **启动 SONIC** | 策略经过约 1 秒插值接管 | 状态变为 active，Planner 控制可用 |
+| **准备姿态** | 从当前关节位置向默认姿态插值约 3 秒 | 状态变为 `prepared`，现场姿态正确 |
+| **启动 SONIC** | 策略经过约 1 秒插值接管 | 状态变为 `active`，Planner 控制可用 |
 
 “连接服务”包含约 3 秒发送源检查，请等它完成。发现另一个控制程序时会拒绝连接，不自动杀死或抢占它。页面刚打开、网络恢复和反馈恢复都不会替你点击这些按钮。
 
@@ -133,7 +133,7 @@ journalctl --user -u onboardmimic.service -u onboardmimic-console-connect.servic
 
 ## 进阶：命令行与 HTTP
 
-网页流程走通后，也可用命令行。每次只执行当前阶段需要的一条；准备要等待 prepared，启动要等待 active，再进入下一步。
+网页流程走通后，也可用命令行。每次只执行当前阶段需要的一条；准备要等待 `prepared`，启动要等待 `active`，再进入下一步。
 
 | 操作 | 命令 |
 | --- | --- |
@@ -145,7 +145,7 @@ journalctl --user -u onboardmimic.service -u onboardmimic-console-connect.servic
 | 停止运动，保留 SONIC | `.venv/bin/python scripts/control.py stop` |
 | 终止 SONIC | `.venv/bin/python scripts/control.py estop` |
 
-`left/right` 是侧移，`turn-left/turn-right` 是转向。目标速度接受 0..5 m/s，这是输入范围，不是高速行走资格验证。
+`left/right` 是侧移，`turn-left/turn-right` 是转向。目标速度接受 0..5 m/s；实际运行速度按控制器、地形和现场检查结果选择。
 
 HTTP 支持 `GET /api/controller`、`POST /api/controller` 和 `POST /api/control`。POST 不自动重试；运动请求获取 epoch/ticket 后带递增 seq，租约约 550ms。网关只监听 `127.0.0.1:18921`，远程客户端使用隧道：
 

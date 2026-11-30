@@ -1,5 +1,7 @@
 # OnboardMimic Lab
 
+[English](README_en.md) · 简体中文
+
 Lab 是与 OnboardMimic 通过协议交互的独立数采和回放服务，源码位于 `lab/`，随 OnboardMimic 一起发布。唯一版本号来自仓库根目录 `VERSION`，不再维护独立 OnboardMimic Lab 版本。
 
 网页和 Collector 仍为独立进程，OnboardMimic 通过 iframe 嵌入 Lab，将录制和视频处理与控制进程分开。`onboardmimic_lab` 包名和服务名保留；废弃命令与旧格式入口已移除。

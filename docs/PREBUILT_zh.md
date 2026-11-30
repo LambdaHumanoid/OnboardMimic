@@ -54,7 +54,7 @@ python3 scripts/setup.py --yes --access lan --pico
 # 不使用 PICO：将 --pico 换成 --no-pico
 ```
 
-需要指定非标准工作空间时加 `--unitree-ros-setup /实际路径/install/setup.bash`。向导保留已有 token 和桥接附加参数；检测到控制器/指令桥接运行时拒绝安装，不停止其他程序。已有服务需要按[升级指南](UPGRADE_zh.md)停止后迁移。
+需要指定非标准工作空间时加 `--unitree-ros-setup /ACTUAL/PATH/install/setup.bash`。向导保留已有 token 和桥接附加参数；检测到控制器/指令桥接运行时拒绝安装，不停止其他程序。已有服务需要按[升级指南](UPGRADE_zh.md)停止后迁移。
 
 ## 向导的验证步骤
 
@@ -64,7 +64,7 @@ python3 scripts/setup.py --yes --access lan --pico
 4. 运行基础离线测试（无需 SciPy）、encoder/decoder 数值检查、planner 24 组数值检查。选择 PICO 后额外安装 SciPy 并运行 PICO 测试。
 5. 验证通过后，给三个原始引擎添加 SONIC 所需的缓存头；这一步是文件写入，不是重新编译引擎。
 
-6. 自动选取机器人直连网口，生成 DDS/ROS 配置和服务；只启动空闲 API、网页及所选的只接收 PICO 服务。PICO 头显仍需按[指南](CONTROL_EXTENSIONS_zh.md#pico-setup)连接和标定。
+6. 自动选取机器人直连网口，生成 DDS/ROS 配置和服务；只启动空闲 API、网页、Lab Collector/网页及所选的只接收 PICO 服务。PICO 头显仍需按[指南](CONTROL_EXTENSIONS_zh.md#pico-setup)连接和标定。
 
 **这些步骤不启动控制器或桥接，不释放原控制模式，不发送电机命令。** 验证期间不要启动其他控制程序或 GPU 密集任务。看到 `Console ready / 控制台就绪` 后，按打印地址打开网页，进入[手动启动步骤](DEPLOYMENT_zh.md#4-按网页顺序启动)；无需再编译或修改服务文件。
 

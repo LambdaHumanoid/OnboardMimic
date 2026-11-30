@@ -1,5 +1,7 @@
 # SONIC 模式无关录制
 
+[English](SONIC_MODE_INDEPENDENT_RECORDING_en.md) · 简体中文
+
 录制捕获当前 decoder 实际使用的 motion token、实时 state/history、原始网络输出及匹配的受保护输出证据。Planner、Pose、回放和输入模式切换本身不决定录制资格；录制仍不发运动命令。
 
 ## 会话与历史

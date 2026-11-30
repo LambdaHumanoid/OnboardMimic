@@ -16,7 +16,7 @@ Both platform wizards install OM and Lab by default; use `--no-lab` for OM only.
 - JP5 预编译包 / JP5 packages：[中文](PREBUILT_zh.md) · [English](PREBUILT.md)
 - 源码构建 / Source builds：[中文](SOURCE_BUILD_zh.md) · [English](SOURCE_BUILD.md)
 - [JetPack 6](JETPACK6.md) — JP6 v0.1.1 passed G1 acceptance; v0.2.0 packages / JP6 v0.1.1 已通过 G1 真机验收，提供 v0.2.0 安装包
-- [按变更范围部署 / Deployment by change scope](INCREMENTAL_DEPLOYMENT.md)
+- 按变更范围部署 / Deployment by change scope：[中文](INCREMENTAL_DEPLOYMENT.md) · [English](INCREMENTAL_DEPLOYMENT_en.md)
 - 完整安装迁移与回退 / Full migration and rollback：[中文](UPGRADE_zh.md) · [English](UPGRADE.md)
 - 发布包构建 / Release packaging：[中文](RELEASE_BUILD_zh.md) · [English](RELEASE_BUILD.md)
 - [验证范围 / Validation scope](VALIDATION.md)
@@ -25,9 +25,9 @@ Both platform wizards install OM and Lab by default; use `--no-lab` for OM only.
 
 - 控制台与 PICO / Controls and PICO：[中文](CONTROL_EXTENSIONS_zh.md) · [English](CONTROL_EXTENSIONS.md)
 - [Lab 数采、数据处理和回放 / Recording, processing and replay](../lab/docs/README.md)
-- [录制就绪条件 / Recording readiness](SONIC_RECORD_READY.md)
-- [模式无关录制 / Mode-independent recording](SONIC_MODE_INDEPENDENT_RECORDING.md)
-- [真机回放协议 / Physical replay protocol](SONIC_REFERENCE_REPLAY.md)
+- 录制就绪条件 / Recording readiness：[中文](SONIC_RECORD_READY.md) · [English](SONIC_RECORD_READY_en.md)
+- 模式无关录制 / Mode-independent recording：[中文](SONIC_MODE_INDEPENDENT_RECORDING.md) · [English](SONIC_MODE_INDEPENDENT_RECORDING_en.md)
+- 真机回放协议 / Physical replay protocol：[中文](SONIC_REFERENCE_REPLAY.md) · [English](SONIC_REFERENCE_REPLAY_en.md)
 
 ## 架构与接口 / Architecture and interfaces
 
@@ -37,3 +37,13 @@ Both platform wizards install OM and Lab by default; use `--no-lab` for OM only.
 - [WBC 异常停止保护 / WBC abnormal-stop protection](WBC_PROTECTION.rst)
 - [项目定位与来源 / Project scope and provenance](PROJECT.md)
 - [部署贡献 / Deployment contributions](CONTRIBUTIONS.md)
+
+## 发布说明 / Release notes
+
+- [v0.2.0 — 数采、回放与保护 / Data collection, replay and protection](releases/v0.2.0.md)
+
+## 文档维护 / Documentation maintenance
+
+中英文版本保持相同章节范围、命令、字段、数值阈值、前提条件及链接目标。修改一侧时同步另一侧；短文采用逐段双语，长文提供完整的语言切换入口。第三方原文与许可证保留原样。
+
+Keep both languages equivalent in section coverage, commands, fields, numeric thresholds, prerequisites and link destinations. Update both versions together. Use paired paragraphs for short documents and complete language-switch links for long ones. Preserve third-party originals and licenses.

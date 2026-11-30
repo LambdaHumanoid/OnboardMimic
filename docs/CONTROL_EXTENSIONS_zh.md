@@ -101,9 +101,9 @@ hostname -I
 
 <a id="pico-setup"></a>
 
-## PICO 全身 Pose（可选，默认关闭）
+## PICO 全身 Pose（可选）
 
-在统一安装向导中选择 PICO，或加 `--pico`，会安装映射依赖、下载并构建镜像、生成设备配置和接收服务，然后启动只接收服务。Docker 操作通过 sudo 执行，不要求先加入 docker 组或重新登录；若未安装 Docker，按提示执行 `sudo apt-get install -y docker.io` 后重试。完成后直接进入下方[头显连接与使用](#pico-headset)，无需重复构建镜像或安装服务。
+JP5 向导询问是否启用 PICO；JP6 安装器默认包含 PICO，仅使用 Planner 可加 `--no-pico`。在统一安装向导中选择 PICO，或加 `--pico`，会安装映射依赖、下载并构建镜像、生成设备配置和接收服务，然后启动只接收服务。Docker 操作通过 sudo 执行，不要求先加入 docker 组或重新登录；若未安装 Docker，按提示执行 `sudo apt-get install -y docker.io` 后重试。完成后直接进入下方[头显连接与使用](#pico-headset)，无需重复构建镜像或安装服务。
 
 <a id="pico-headset"></a>
 

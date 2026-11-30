@@ -1,5 +1,7 @@
 # 独立 OML 服务
 
+[English](independent-services_en.md) · 简体中文
+
 统一向导安装 OM 和 Lab 各自的 Python 环境与服务；Lab 也可作为独立 Python 包安装。
 OML 网页和 Collector 是两个独立进程；OM 通过 iframe 嵌入网页，通过
 HTTP/遥测协议提供状态和执行服务。双方不导入彼此的内部 Python 模块。

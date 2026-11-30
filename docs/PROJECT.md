@@ -11,7 +11,7 @@
 | Authors / 作者 | **[Yiming Jiang](https://iridescentjiang.github.io/) · [Yilun Chen](https://yilunchen.com/about/)\* · [codex](https://openai.com/codex/)** |
 | Naming convention / 命名约定 | Display and repository name: `OnboardMimic`; Python package and code directory: `onboardmimic` / 展示与仓库名称使用前者，Python 包与代码目录使用后者 |
 
-\* Project Leader
+\* Project Leader / 项目负责人
 
 OnboardMimic integrates existing humanoid motion controllers on the robot itself,
 providing unified deployment, runtime management and teleoperation interfaces for

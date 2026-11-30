@@ -1,5 +1,7 @@
 # OnboardMimic 内嵌 Lab
 
+[English](embedding_en.md) · 简体中文
+
 OM 通过 iframe 展示 Lab 数采和回放页面。源码位于同一仓库，网页与 Collector
 仍独立运行，通过公开接口交互，不复制界面或导入彼此的内部 Python 模块。
 

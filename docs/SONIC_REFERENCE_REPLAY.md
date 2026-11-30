@@ -1,5 +1,7 @@
 # SONIC reference-plan v2 执行协议
 
+[English](SONIC_REFERENCE_REPLAY_en.md) · 简体中文
+
 本文描述当前 SONIC adapter 与 Lab 的真机回放协议。Lab 负责数据与计划，OM 负责机载执行、控制权和保护。
 
 ## 执行路径与启用
@@ -127,4 +129,4 @@ ctest --test-dir /tmp/om-replay-tests --output-on-failure
 
 分别记录当前版本的软件测试、目标机部署检查和现场运动验收结果，并绑定对应源码、模型和运行环境。
 
-During external-token replay, PICO pose mapping is suspended to remove unused Python work from the runtime process. The PICO receiver continues running. Mapping resumes after leaving replay with a new five-frame window and the existing pose-admission checks; stale preview/pose packets are invalidated. Planner operation otherwise keeps pose mapping available. State freshness limits and protective exits are unchanged. Scheduler diagnostics run on a separate 100 ms worker so inventory scans cannot directly delay their sampling.
+外部 token 回放期间暂停 PICO pose 映射，减少运行进程中未使用的 Python 工作；PICO 接收器持续运行。退出回放后，以新的五帧窗口和既有 pose 准入检查恢复映射，旧预览/pose 包失效。其他 Planner 运行期间继续提供 pose 映射。状态新鲜度限制和保护退出不变。调度诊断由独立的 100 ms 工作线程采样，避免进程清单扫描直接延迟采样。

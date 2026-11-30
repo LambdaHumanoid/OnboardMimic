@@ -6,11 +6,11 @@ Both native bridge variants acquire the same nonblocking OS lock before creating
 DDS endpoints or command ports. The lock is independent of installation paths and
 port settings. The second bridge fails with `CONTROL_OWNER_BUSY`; it never stops,
 restarts or changes the incumbent. The lock is held until the first bridge exits.
-The lock file remains in place; process exit releases the kernel lock automatically.
+The lock file remains in place; process exit releases the kernel lock automatically. Do not delete the file to take ownership.
 
 两种原生桥接实现均在创建 DDS 端点或指令端口前获取同一个非阻塞系统锁。后启动者返回
 `CONTROL_OWNER_BUSY`，不停止、重启或改变当前控制者。锁不依赖工程目录和端口号，
-当前桥接退出后由内核自动释放；锁文件保留，不要删除它来抢占。
+锁保持到当前桥接退出，由内核自动释放；锁文件保留，不要删除它来抢占。
 
 Before admission, the bridge also observes actual LowCmd publisher identities for
 three seconds, without publishing commands. Foreign commands reject admission.
@@ -18,7 +18,7 @@ Registered but silent endpoints alone do not count as active control.
 `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` is required and checked at runtime.
 
 接管前还会静默观察三秒实际发送源。发现其他控制程序仍在发电机指令就拒绝接管；
-仅注册但未发送的端点不算活动控制器。强制使用并检查 Cyclone DDS 通信后端。
+仅注册但未发送的端点不算活动控制器。运行时强制使用并检查 `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` 通信后端。
 
 After admission, the observer is **advisory**. An unexpected foreign writer or
 observer error is logged but does not interrupt the incumbent's output. The

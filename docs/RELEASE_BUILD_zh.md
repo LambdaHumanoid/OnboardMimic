@@ -3,7 +3,7 @@
 [English](RELEASE_BUILD.md) · 简体中文
 
 默认构建 JP5 预编译包；构建 JP6 包时添加 `--platform jp6`。`--version` 显式取自根 VERSION。
-发布文档使用 `docs/` 和 `lab/docs/` 中的现行指南。
+发布文档使用 `docs/` 和 `lab/docs/` 中的现行指南；私有测试报告和开发交接记录不作为发布文档。
 
 打包过程不会执行 ARM64 控制器。使用干净且已提交的源码、与原生源码匹配的 ARM64 二进制和构建报告，以及已审核的模型/引擎快照。原生源码变化后须重新编译二进制。
 
@@ -18,7 +18,7 @@ python3 scripts/build_prebuilt_release.py \
   --version "v$(cat VERSION)" --output /PATH/TO/EMPTY/OUTPUT
 ```
 
-`native_build_report.json` 记录 `architecture: aarch64`、`binary_sha256`、`native_source_hashes`（须匹配 `onboardmimic/backends/sonic/native_source_manifest.json`）、`method`、`built_at_utc`，以及链接的 Unitree SDK/DDS 和 ONNX Runtime 库的 `runtime_library_sha256`。还应记录编译器、sysroot 版本及相关验证细节。打包器拒绝源码/哈希不一致或非 AArch64 的二进制。构建报告说明制品的构建方式，不替代目标设备验证。
+`native_build_report.json` 记录 `architecture: aarch64`、`binary_sha256`、`native_source_hashes`（须匹配 `onboardmimic/backends/sonic/native_source_manifest.json`）、`method`、`built_at_utc`，以及链接的 Unitree SDK/DDS 和 ONNX Runtime 库的 `runtime_library_sha256`。还应记录编译器、sysroot 版本及相关验证细节。打包器拒绝源码/哈希不一致或非 AArch64 的二进制。构建报告说明工具链、输入和构建检查，目标机验证结果另行记录并与报告关联。
 
 两份构建报告均须记录 `validation.cxx_static_initialization: "passed"`。使用相同编译器、sysroot 和链接参数构建 `tests/native_startup_smoke.cpp`，在 QEMU 中配合目标 sysroot 运行这个纯测试程序。它不依赖 ROS、GPU、网络或机器人。记录测试程序和目标 CRT 对象的哈希。`Scrt1.o` 以及 `crt1.o`、`crti.o`、`crtn.o` 必须来自目标 glibc；缺文件时 GCC 可能悄悄使用主机工具链中的较新版本。仅做动态加载器 `--list` 检查无法发现 C++ 构造函数未执行的问题。
 
@@ -34,4 +34,10 @@ python3 scripts/build_prebuilt_release.py \
 
 发布交叉编译使用 x86-64 Ubuntu 22.04 容器、GCC 10.5 AArch64 交叉编译器，以及目标 JetPack 5 / L4T 35.3.1 头文件和库的只读快照。构建过程不会在机器人上运行控制器或推理。完整源码编译与链接在工作站完成，随后核验安装包校验值。
 
-打包器以根目录 VERSION 为准。打包前，按发布提交重新生成并核对原生控制器与桥接构建报告。平台统一向导默认安装 OM 与 Lab，发布前验证两个独立环境和空闲服务。`python -m scripts.prepare_lab_install --help` 保留为高级配置生成入口，参见 `lab/README.md`。
+打包器以根目录 VERSION 为准。打包前，按发布提交重新生成并核对原生控制器与桥接构建报告。平台统一向导默认安装 OM 与 Lab，发布前验证两个独立环境和空闲服务。`python -m scripts.prepare_lab_install --help` 保留为高级配置生成入口，参见 [Lab 安装与开发](../lab/README.md)。
+
+构建 JP6 时，在同一命令中添加 `--platform jp6`，使用 **JP6 ARM64** 控制器和桥接构建报告。支持的二进制配置为 Ubuntu 22.04、CUDA 12.6、TensorRT 10.3 和 ROS Humble。使用对应 ARM64 sysroot（含目标 CRT）编译与链接，沿用固定版本编译器及模型身份，并为目标 JP6 环境生成引擎。
+
+不指定 `--engine-dir` 时，JP6 生成 `OnboardMimic-<version>-jp6-runtime.tar.gz` 和 `OnboardMimic-<version>-jp6-models.tar.gz`。安装器在配置服务前于目标机生成引擎并进行数值和时序验证。运行包已包含原生控制器与两个桥接可执行文件，安装器直接复用。按[验收流程](VALIDATION.md)在 JP6 上完成目标机推理及真机验收。
+
+若随包提供 JP6 引擎，需指定来自匹配 Jetson 环境的 `--engine-dir` 和 `--target-validation`。发布前，在空目录验证两个 JP6 包，并使用 JP6 sysroot 检查 ELF 依赖。各平台的构建报告分别保留。合并 JP5/JP6 附件时，JP6 独立清单命名为 `jp6-prebuilt_manifest.json`（包内仍为 `prebuilt_manifest.json`），JP6 独立构建报告添加 `jp6-` 前缀。最终生成覆盖所有发布附件的统一 `SHA256SUMS`；发布完整附件后，`docs/JETPACK6.md` 的安装链接即可使用。

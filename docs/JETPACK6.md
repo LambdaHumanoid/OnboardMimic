@@ -13,19 +13,20 @@ For G1 with an Orin NX 16 GB, Ubuntu22.04 / JetPack6 (L4T36.x), CUDA12 and
 TensorRT10. Use JP6.2 or a matching CUDA 12.6 / TensorRT 10.3 installation. The JP6 runtime package contains AArch64 programs built for Ubuntu 22.04,
 CUDA 12.6 and TensorRT 10.3. It generates TensorRT engines on the target Jetson at first installation.
 
-适用于 G1 Orin NX 16GB、Ubuntu22.04 / JP6（L4T36.x）。预编译包面向 CUDA12.6 / TensorRT10.3；
+适用于 G1 Orin NX 16GB、Ubuntu22.04 / JP6（L4T36.x）、CUDA12 和 TensorRT10。使用 JP6.2 或匹配的 CUDA12.6 / TensorRT10.3 环境；预编译包内 AArch64 程序面向 Ubuntu22.04、CUDA12.6 / TensorRT10.3；
 首次安装在本机生成和验证 TensorRT 引擎。
 
 ### Runtime package / 运行包
 
-Download both files from [v0.2.0](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.0):
+Download the two archives and checksum file from [v0.2.0](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.0).
+从 [v0.2.0](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.0) 下载两个压缩包及校验文件：
 
 - [JP6 runtime / 运行包](https://github.com/LambdaHumanoid/OnboardMimic/releases/download/v0.2.0/OnboardMimic-v0.2.0-jp6-runtime.tar.gz)
 - [JP6 models / 模型包](https://github.com/LambdaHumanoid/OnboardMimic/releases/download/v0.2.0/OnboardMimic-v0.2.0-jp6-models.tar.gz)
 - [SHA256SUMS / 校验值](https://github.com/LambdaHumanoid/OnboardMimic/releases/download/v0.2.0/SHA256SUMS)
 
-These links become available when the release assets are uploaded. Download the two JP6 archives listed above.
-这些链接在发布制品上传后生效。下载上方两个 JP6 压缩包即可。
+Verify checksums before extracting the two JP6 archives listed above.
+核对校验值后解压上方两个 JP6 压缩包。
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS
@@ -38,7 +39,7 @@ bash install_scripts/install_jp6.sh
 ```
 
 The installer detects the JP6 manifest and reuses its native programs. It installs system dependencies,
-builds engines locally, verifies inference, and installs OM and Lab together. Lab uses its own environment and services; the wizard configures recording, protected replay and the embedded page. Use `--no-lab` for an OM-only installation, or `--origin http://ROBOT_IP:8769` to select the browser address. See [Lab installation](../lab/README.md#v020-部署配置准备).
+builds engines locally, verifies inference, and installs OM and Lab together. Lab uses its own environment and services; the wizard configures recording, protected replay and the embedded page, then starts only idle backends. Use `--no-lab` for an OM-only installation, or `--origin http://ROBOT_IP:8769` to select the browser address. See [Lab installation](../lab/README_en.md#v020-deployment-configuration).
 安装器识别 JP6 清单，复用包内控制器与桥接程序；安装系统依赖，在本机生成引擎并校验推理，
 默认同时安装 OM 与 Lab，配置独立环境、数采、受保护回放和网页嵌入，只启动空闲后台。仅安装 OM 可加 `--no-lab`；用 `--origin http://ROBOT_IP:8769` 指定访问地址。详见 [Lab 安装](../lab/README.md#v020-部署配置准备)。
 
@@ -68,7 +69,7 @@ reliable support on site. The installer does not stop another controller for you
 安装前请在现场可靠支撑机器人并停止现有运动控制；安装脚本不会替你停止其他控制器。
 
 - Planner only / 只安装 Planner：`bash install_scripts/install_jp6.sh --no-pico`
-- Update stopped existing services / 更新已停止的现有服务：add / 添加 `--upgrade`，see / 参见 [upgrade guide / 升级指南](UPGRADE.md).
+- Update stopped existing services / 更新已停止的现有服务：add / 添加 `--upgrade`；[English guide](UPGRADE.md) · [中文指南](UPGRADE_zh.md)。
 
 System Python is used so Conda does not hide JetPack libraries. Detection accepts
 L4T36.x / TensorRT10.x patch versions and does not require a specific carrier-board

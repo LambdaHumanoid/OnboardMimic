@@ -1,5 +1,7 @@
 # 原始保存与后台数据处理
 
+[English](background-export_en.md) · 简体中文
+
 版本由 OM 根目录 VERSION 管理。
 
 ## 操作流程

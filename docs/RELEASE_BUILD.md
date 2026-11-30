@@ -69,7 +69,7 @@ compiler and a read-only snapshot of the target JetPack 5 / L4T 35.3.1 headers/l
 No controller or inference runs on the robot as part of this build. Full source compilation
 and linkage occur on the workstation, followed by package checksum verification.
 
-Release preparation: root VERSION is enforced by the packager. Regenerate and verify the native/bridge build reports against the release commit before packaging. The unified platform wizard installs OM and Lab by default; validate both environments and idle services. `python -m scripts.prepare_lab_install --help` remains the advanced configuration-only entry. See `lab/README.md`.
+Release preparation: root VERSION is enforced by the packager. Regenerate and verify the native/bridge build reports against the release commit before packaging. The unified platform wizard installs OM and Lab by default; validate both environments and idle services. `python -m scripts.prepare_lab_install --help` remains the advanced configuration-only entry. See [Lab installation and development](../lab/README_en.md).
 
 For JP6, use the same command with `--platform jp6` and **JP6 ARM64** native and
 bridge build reports. The supported binary profile uses Ubuntu 22.04, CUDA 12.6,

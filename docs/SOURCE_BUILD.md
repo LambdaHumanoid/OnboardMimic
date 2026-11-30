@@ -81,9 +81,8 @@ v0.2.0 provides separate JP5 and JP6 runtime packages; JP6 filenames include
 The [JP6 guide](JETPACK6.md) covers both runtime-package and source installation. A shared source change reaches installed robots
 only after rebuilding/reinstalling for their platform; merging does not update services.
 
-## 配置 OM + Lab / Configure OM + Lab
+## Configure OM + Lab
 
-完成原生构建和目标机推理验证后，使用统一向导配置 OM 与 Lab：
 After native builds and target inference validation, configure both services through the unified wizard:
 
 ```bash
@@ -91,6 +90,5 @@ After native builds and target inference validation, configure both services thr
 .venv/bin/python scripts/setup.py --source --configure-only --yes --access lan --origin http://ROBOT_IP:8769
 ```
 
-按需添加 `--pico`；默认安装 Lab，`--no-lab` 仅配置 OM。Lab 环境独立安装，服务以空闲状态启动。
-Add `--pico` when needed; Lab is included by default, while `--no-lab` selects OM only. Services start idle.
-Lab 的独立测试和全链路联调见 [Lab 开发说明](../lab/README.md)。
+Add `--pico` when needed; Lab is included by default in an independent environment, while `--no-lab` selects OM only. Services start idle.
+See [Lab development](../lab/README_en.md) for independent tests and end-to-end integration.

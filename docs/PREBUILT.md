@@ -63,7 +63,7 @@ For a nonstandard workspace, add `--unitree-ros-setup /ACTUAL/PATH/install/setup
 3. Create an isolated Python venv, install Python 3.8-compatible pip 25.0.1 and dependencies, and use the system TensorRT 8.5.2 Python package.
 4. Run basic offline tests (no SciPy required), encoder/decoder numerical checks and 24 planner checks. PICO additionally installs SciPy and runs its tests.
 5. Add SONIC cache headers to the three validated engines. This writes files; it does not rebuild engines.
-6. Select the robot's directly connected Ethernet interface, generate DDS/ROS configuration and services, and start only the idle API, console and optional receive-only PICO service. Follow the [PICO guide](CONTROL_EXTENSIONS.md#pico-setup) for headset connection and calibration.
+6. Select the robot's directly connected Ethernet interface, generate DDS/ROS configuration and services, and start only the idle API, console, Lab Collector/web services and optional receive-only PICO service. Follow the [PICO guide](CONTROL_EXTENSIONS.md#pico-setup) for headset connection and calibration.
 
 **These steps do not start the controller or bridge, release the original control mode, or send motor commands.** Keep other controllers and GPU-intensive tasks stopped during validation. After `Console ready / 控制台就绪`, open the printed URL and follow [manual startup](DEPLOYMENT.md#4-start-from-the-console). No further compilation or service-file editing is needed.
 
@@ -106,4 +106,4 @@ TensorRT dependency installation is included in the standard setup wizard. To in
 
 Add `--check` for inspection only, or `--development` to include headers and `trtexec` for source builds. This tool installs TensorRT only: it does not flash the device, switch JetPack or start motor control. If CUDA itself is missing, install the CUDA components matching the existing JetPack first.
 
-The wizard installs OM and Lab together by default, including separate environments, recording/replay and the embedded page. Use `--no-lab` for a new OM-only installation. Set `--origin http://ROBOT_IP:8769` on multi-interface hosts; SSH access forwards both 8769 and 8773. See [Lab installation](../lab/README.md#v020-部署配置准备).
+The wizard installs OM and Lab together by default, including separate environments, recording/replay and the embedded page. Use `--no-lab` for a new OM-only installation. Set `--origin http://ROBOT_IP:8769` on multi-interface hosts; SSH access forwards both 8769 and 8773. See [Lab installation](../lab/README_en.md#v020-deployment-configuration).

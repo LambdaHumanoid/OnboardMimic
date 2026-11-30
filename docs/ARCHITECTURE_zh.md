@@ -9,7 +9,7 @@ OnboardMimic 负责集成已有的人形 S0 运控。目前实现的真机组合
 
 | 模块 | 职责 | 不应包含 |
 | --- | --- | --- |
-| `core/` | 生命周期、指令租约、会话和时效验证、模式切换、进程监控、适配器契约 | DDS 消息、关节顺序、模型加载、人体重定向 |
+| `core/` | 生命周期、指令租约、会话/ticket 和时效验证、模式切换、进程监控、适配器契约 | DDS 消息、关节顺序、模型加载、人体重定向 |
 | `console/` | 电脑/手机界面、需认证的本机接口代理、按能力展示控制项 | 控制器私有协议和直接电机输出 |
 | `inputs/pico/` | PICO SDK 容器、人体追踪接收、设备配置、只读骨架预览 | SONIC 姿态编码、机器人准入和控制权 |
 | `robots/unitree_g1/` | 29 关节反馈和阈值、ROS/DDS、宇树模式连接、原生桥接、单发送源准入 | SONIC 模型转换与 Planner 消息格式 |
@@ -31,7 +31,7 @@ robot, backend = select('unitree_g1', 'sonic')
 安装的 API 和控制台服务记录同一组 `--robot` / `--backend`，新安装统一使用 `onboardmimic*` 服务名。
 控制台发现后台的本体/后端不匹配会拒绝启动；急停仍可以尝试发送。
 
-安装入口调用 `backend.installer(robot)`。当前支持指定 Orin NX 上的 G1/SONIC：JP5 安装包和独立的 [JP6 源码安装](JETPACK6.md)。
+安装入口调用 `backend.installer(robot)`。当前支持指定 Orin NX 上的 G1/SONIC：JP5 安装包和独立的 [JP6 运行包与源码安装](JETPACK6.md)。
 安装完成不等于获得运动许可：开机只启动空闲 API 和页面，连接、准备姿态、启动策略仍分别手动执行。
 
 ## Lab 与执行控制权
@@ -139,7 +139,7 @@ PICO SDK 坐标保留在 `inputs/pico/`，SMPL/手腕转换和 SONIC Pose 编码
 
 按源码指南安装测试依赖后运行 `PYTHON=python3 bash scripts/test.sh --all`。
 `tests/test_adapters.py` 覆盖双关节本体、不同 S0 反馈协议、组合不匹配、能力拒绝和各后端速度限制。
-现有 G1 生命周期、PICO 映射、HTTP 权限、控制台、安装升级和打包检查继续保留。
+现有 G1 生命周期/反馈、PICO 映射、HTTP 权限、控制台、安装升级和打包检查继续保留。
 
 不连接 ROS 或电机的原生检查：
 

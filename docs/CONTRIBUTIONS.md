@@ -23,10 +23,10 @@
 Lab adds passive token/state/video recording, LeRobot v2.1 storage and native
 reference replay with live robot feedback. OM retains execution ownership and
 [abnormal-stop protection](WBC_PROTECTION.rst). Normal replay stop returns to Planner;
-recording and replay do not require an open browser. See [Lab](../lab/README.md).
+recording and replay do not require an open browser. See [Lab](../lab/README_en.md).
 
 > Lab 提供 token/state/视频数采、LeRobot v2.1 保存与实时反馈驱动的真机回放。
-> OM 保留执行控制权和异常停止保护；正常停止回放返回 Planner，后台任务不依赖浏览器续租。
+> OM 保留执行控制权和[异常停止保护](WBC_PROTECTION.rst)；正常停止回放返回 Planner，录制和回放不依赖浏览器续租。见 [Lab](../lab/README.md)。
 
 The native controller provides three-second initialization, a one-second handoff and low-level feedback protections. These mechanisms are integrated with the local API lifecycle and deployment checks. See [project scope and provenance](PROJECT.md).
 

@@ -16,13 +16,13 @@ SONIC is our first onboard controller. Run it on your G1’s own Jetson: keep th
 
 https://github.com/user-attachments/assets/6afc6f3e-d37e-4cd0-8d34-da85d1bc39bf
 
-[📚 Documentation / 文档](docs/README.md) · [🚀 Get started](#get-started) · [📦 Download v0.2.0](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.0) · [🤝 Community](#community) · [🧪 Lab](#lab) · [🎮 Console](#consoles) · [🧩 Architecture](docs/ARCHITECTURE.md)
+[📚 Documentation / 文档](docs/README.md) · [🚀 Get started / 开始使用](#get-started) · [📦 Download v0.2.0 / 下载](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.0) · [🤝 Community / 社区](#community) · [🧪 Lab](#lab) · [🎮 Console / 控制台](#consoles) · [🧩 Architecture / 架构](docs/ARCHITECTURE.md)
 
 OM and Lab share the root [`VERSION`](VERSION). Use the v0.2.0 package for your JetPack version and follow the [documentation index](docs/README.md).
 
 > OM 与 Lab 统一使用根目录 `VERSION`。请按 JetPack 版本选择 v0.2.0 安装包，操作指南见[文档索引](docs/README.md)。
 
-## 📰 News
+## 📰 News / 更新
 
 <a id="v020"></a>
 
@@ -38,14 +38,14 @@ OM and Lab share the root [`VERSION`](VERSION). Use the v0.2.0 package for your 
 
 > **v0.1.0 · 首个板载控制器：SONIC。** 提供面向 G1 / JP5 的预编译安装包，配套中英文电脑和手机控制台，支持 **Planner 行走**与可选 **PICO Pose 全身遥操**。[安装与控制说明](docs/CONTROL_EXTENSIONS_zh.md)。
 
-## 📝 TODO
+## 📝 TODO / 计划
 
 - [ ] **Integrate SuperMimic as an onboard backend. / 接入 SuperMimic 板载后端。**
 - [x] Integrate recording and replay tooling in Lab. / 内置 Lab 数采与回放工具。
 - [ ] Adapt SONIC’s low-latency and newer policy variants. / 适配 SONIC 的低延迟版本和更新策略。
 - [ ] Bring more controllers and robot bodies onboard. / 适配更多控制器与机器人本体。
 
-## 📡 Let your Wi-Fi take a coffee break
+## 📡 Let your Wi-Fi take a coffee break / 让 Wi-Fi 歇一会儿
 
 **Onboard deployment. Easier to use. Starting with SONIC.** OnboardMimic keeps the motion-control loop off Wi-Fi. We’re starting with SONIC on G1: adapting its planner and policy to the robot’s existing JetPack 5 system and bringing deployment tools, runtime management and control interfaces together. Your laptop gets to be a remote control. Your robot gets to do its own balancing.
 
@@ -120,7 +120,9 @@ Lab brings task and episode management, video and robot-data recording, LeRobot 
 
 > Lab 在 OnboardMimic 控制台内提供任务与 episode 管理、视频和机器人数据采集、LeRobot v2.1 数据保存及动作回放。Lab 与 OnboardMimic 同仓库、统一版本，数据服务独立运行；OnboardMimic 负责机载回放时序、实时机器人反馈、控制权和保护。
 
-[Lab guide / 使用说明](lab/README.md) · [Recording & replay / 采集与回放流程](lab/docs/pipeline.md) · [LeRobot v2.1 / 数据格式](lab/docs/lerobot-storage.md)
+[Lab guide](lab/README_en.md) · [Recording & replay](lab/docs/pipeline_en.md) · [LeRobot v2.1](lab/docs/lerobot-storage_en.md)
+
+[Lab 使用说明](lab/README.md) · [采集与回放流程](lab/docs/pipeline.md) · [LeRobot v2.1 数据格式](lab/docs/lerobot-storage.md)
 
 <a id="consoles"></a>
 
@@ -154,7 +156,7 @@ Remote walking requests expire when updates stop; the local controller keeps run
 
 ## 📚 Documentation / 文档
 
-[Prebuilt packages](docs/PREBUILT.md) · [Source build](docs/SOURCE_BUILD.md) · [Deployment](docs/DEPLOYMENT.md) · [Planner & PICO](docs/CONTROL_EXTENSIONS.md) · [Upgrade](docs/UPGRADE.md) · [Incremental deployment](docs/INCREMENTAL_DEPLOYMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Validation](docs/VALIDATION.md)
+[Prebuilt packages](docs/PREBUILT.md) · [Source build](docs/SOURCE_BUILD.md) · [Deployment](docs/DEPLOYMENT.md) · [Planner & PICO](docs/CONTROL_EXTENSIONS.md) · [Upgrade](docs/UPGRADE.md) · [Incremental deployment](docs/INCREMENTAL_DEPLOYMENT_en.md) · [Architecture](docs/ARCHITECTURE.md) · [Validation](docs/VALIDATION.md)
 
 [预编译安装](docs/PREBUILT_zh.md) · [源码构建](docs/SOURCE_BUILD_zh.md) · [首次部署](docs/DEPLOYMENT_zh.md) · [Planner 与 PICO](docs/CONTROL_EXTENSIONS_zh.md) · [升级与回退](docs/UPGRADE_zh.md) · [按变更部署](docs/INCREMENTAL_DEPLOYMENT.md) · [架构说明](docs/ARCHITECTURE_zh.md) · [验证范围](docs/VALIDATION.md)
 
@@ -172,7 +174,7 @@ Built on [NVIDIA GEAR SONIC / GR00T-WholeBodyControl](https://github.com/NVlabs/
 
 **By [LambdaHumanoid](https://github.com/LambdaHumanoid) · [Yiming Jiang](https://iridescentjiang.github.io/) · [Yilun Chen](https://yilunchen.com/about/)\* · [codex](https://openai.com/codex/)**
 
-\* Project Leader
+\* Project Leader / 项目负责人
 
 Questions, feedback, or a deployment story? Reach Yiming Jiang at [jiangyimingjym@buaa.edu.cn](mailto:jiangyimingjym@buaa.edu.cn).
 

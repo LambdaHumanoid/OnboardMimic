@@ -1,5 +1,7 @@
 # SONIC 录制就绪条件
 
+[English](SONIC_RECORD_READY_en.md) · 简体中文
+
 `GET /api/controller` 的 `lab.record_ready` 表示当前 SONIC 实例可提供经过验证的
 执行数据。进程启动、模型加载或页面就绪本身都不代表可以录制。
 

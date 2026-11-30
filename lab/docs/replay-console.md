@@ -1,5 +1,7 @@
 # Lab 回放页
 
+[English](replay-console_en.md) · 简体中文
+
 当前页面读取 LeRobot v2.1 数据集，提供任务和 episode 选择、视频预览及真机回放。
 加载计划时自动校验文件完整性、控制器契约、实际执行反馈和连续性。每次回放使用一个连续片段。
 
@@ -14,8 +16,8 @@ OML 生成 reference-plan v2，并通过 OM 的 `/api/execution/v2/plans` 加载
 
 服务配置见 [独立服务](independent-services.md)。
 
-Status-query outages are distinct from execution failures. The first two failed browser or Lab-to-OM status polls show a reconnecting state and disable new starts. Three consecutive failures show a persistent connection warning; this does not assert that the runtime has stopped. A successful validated poll clears the warning. Confirmed execution failures retain priority even if a later status poll fails. No command is automatically retried.
+状态查询失败与执行失败分别显示。浏览器或 Lab 到 OM 的状态查询前两次失败时，页面显示正在重连并禁用新的开始操作；连续三次失败后显示持续连接警告，但不据此断言运行端已停止。一次成功且通过校验的查询会清除警告；已确认的执行故障优先于后续查询失败。指令不会自动重试。
 
-Collection actions, episode inspection, and native replay commands fetch the current same-origin web session with no-store before every user operation. This avoids reusing process-local tokens after a web restart. Failure to obtain the session sends no command; submitted commands are never automatically retried. Host and Origin validation remain unchanged.
+采集操作、episode 检查和原生回放命令在每次用户操作前，以 no-store 获取当前同源网页会话，避免网页重启后复用旧进程令牌。获取会话失败时不发送命令；已提交命令不自动重试。Host 和 Origin 校验保持不变。
 
-The recording-list poll is separate from execution polling. A transient list-query failure displays list recovery status, not execution failure. Three consecutive list failures show a list-specific warning; recovery clears it without issuing an execution command. The integrated page regression runs selection, inspection, load and start with concurrent list-query failure.
+录制列表与执行状态分别轮询。列表查询短暂失败时显示列表恢复状态，不显示为执行失败；连续三次失败显示列表专属警告，恢复后清除，不发送执行命令。页面集成回归覆盖列表查询同时失败时的选择、检查、加载和开始流程。

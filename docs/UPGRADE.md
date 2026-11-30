@@ -1,6 +1,6 @@
 # Upgrade and rollback
 
-The unified wizard includes Lab by default. For an existing Lab deployment, preserve its data path and service configuration and use the [deployment-by-change workflow](INCREMENTAL_DEPLOYMENT.md) when moving to a new release directory. The wizard checks configuration conflicts before installation; `--no-lab` selects a new OM-only installation rather than removing an existing Lab.
+The unified wizard includes Lab by default. For an existing Lab deployment, preserve its data path and service configuration and use the [deployment-by-change workflow](INCREMENTAL_DEPLOYMENT_en.md) when moving to a new release directory. The wizard checks configuration conflicts before installation; `--no-lab` selects a new OM-only installation rather than removing an existing Lab.
 
 English · [简体中文](UPGRADE_zh.md)
 
@@ -14,7 +14,7 @@ The package installation commands below target JP5. For JP6, use the [v0.2.0 JP6
 
 This page covers a full installation/service migration. For deployments already
 using source manifests and the asset registry, follow
-[deployment by change scope](INCREMENTAL_DEPLOYMENT.md): static assets can switch
+[deployment by change scope](INCREMENTAL_DEPLOYMENT_en.md): static assets can switch
 without restarting services, Python changes restart only affected services, and
 native changes rebuild affected targets. All updates preserve complete source identity.
 

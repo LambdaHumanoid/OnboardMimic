@@ -1,5 +1,7 @@
 # 数采配置与生命周期
 
+[English](collection_en.md) · 简体中文
+
 OML 独立安装、运行；不导入 OM Python 包，不扫描 OM 安装目录。
 真机通过 `sonic-native-v2` 接收 OM 发布的实际消费遥测和 controller_spec。
 `reference-v1` 保留用于软件 WBC 协议联调；缺失或未知的 capture_adapter 明确报错。
@@ -53,19 +55,15 @@ SONIC 视频导出只解码原始视频一次，按真实解码 PTS 匹配相机
 
 ## 当前限制与故障处理
 
-| Path | Current condition | Effect |
+| 环节 | 当前条件 | 结果 |
 | --- | --- | --- |
-| Source startup | 15 seconds without both sources ready | Capture fails before recording starts |
-| Source freshness | Camera or consumed controller stream older than 0.5 seconds | Capture stops with a source-loss error |
-| Runtime readiness | Session/contract change, inactive control, or readiness loss; transient stale readiness gets up to 0.1 seconds of rechecks | Capture stops with the corresponding error |
-| Disk reserve | Less than 512 MiB free, checked every 0.5 seconds | Capture stops to preserve existing data |
-| Background export | 1200 seconds (20 minutes) of active processing; paused time excluded | Export fails, raw data retained for retry |
-| Native real replay | At least 2 input frames; no configured total-duration, frame-count or plan-body size cap | Plan refused before execution |
-| Native replay supervision | 0.5-second OM-to-native heartbeat/watchdog (no browser lease), 6-second entry/return deadline, scheduling and actual-output freshness checks | Controlled replay stop; existing protection retained |
-| Data segmentation | Unproven index gaps or source time gaps over 60 ms; camera alignment rejection | Segment boundary, not a recording-duration cutoff |
+| 数据源启动 | 15 秒内两个源未同时就绪 | 正式录制前失败 |
+| 数据源新鲜度 | 相机或控制器实际执行流超过 0.5 秒未更新 | 以数据源失联错误停止采集 |
+| 运行端就绪 | session/contract 变化、控制非活动或就绪丢失；短暂就绪过期最多重查 0.1 秒 | 按对应原因停止采集 |
+| 磁盘预留 | 每 0.5 秒检查，剩余空间不足 512 MiB | 停止采集以保留已有数据 |
+| 后台导出 | 有效处理 1200 秒（20 分钟），不计暂停时间 | 导出失败，保留原始数据供重试 |
+| 原生真机回放 | 输入至少 2 帧；未配置总时长、帧数或计划请求体大小上限 | 不合格计划在执行前拒绝 |
+| 原生回放监测 | OM 到原生的 0.5 秒心跳/看门狗（无浏览器租期），进入/返回限时 6 秒，持续检查调度和实际输出新鲜度 | 受控停止回放，保留现有保护 |
+| 数据分段 | 未获证据解释的帧号缺口、超过 60 ms 的源时间间隔或相机匹配拒绝 | 产生片段边界，不是录制时长限制 |
 
-Replay scheduling stops on a callback gap over 50 ms, one-step lateness over
-30 ms, accumulated correction over 50 ms within one second, or total
-correction over 100 ms. These are execution safeguards, not capture limits.
-Task name and collector name accept 100 characters each; task description accepts
-500.
+回放回调间隔超过 50 ms、单步迟到超过 30 ms、1 秒内累计顺延超过 50 ms，或整段累计顺延超过 100 ms 时停止。这些是执行保护，不是采集时长限制。任务名称和采集人员各支持 100 字符，任务描述支持 500 字符。

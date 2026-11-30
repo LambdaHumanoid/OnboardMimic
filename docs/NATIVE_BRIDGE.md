@@ -43,14 +43,14 @@ see [WBC protection](WBC_PROTECTION.rst).
 
 ## Installation / 安装
 
-JP5 installations use ROS2 Foxy; the [JP6 source installer](JETPACK6.md) uses ROS2
+JP5 installations use ROS2 Foxy; the [JP6 installer](JETPACK6.md) uses ROS2
 Humble. Both need a matching workspace providing `unitree_hg` and `unitree_api`. The setup wizard configures their paths; manual
 installations set `ROS_SETUP` and `UNITREE_ROS_SETUP` to their real setup scripts.
 The prebuilt package includes ARM64 `sonic_state_reader` and `sonic_command_bridge`,
 but not the target ROS2 installation. Source builds also need ROS2 development
 headers, libzmq, msgpack and nlohmann-json headers.
 
-> JP5 使用 ROS2 Foxy；[JP6 源码安装](JETPACK6.md)使用 ROS2 Humble。两者都需要提供 `unitree_hg` 和 `unitree_api` 的匹配工作空间。向导配置这些路径；手动安装时，将 `ROS_SETUP` 和 `UNITREE_ROS_SETUP` 指向实际 setup 脚本。预编译包包含 ARM64 `sonic_state_reader` 和 `sonic_command_bridge`，不包含目标 ROS2 环境。源码构建还需要 ROS2 开发头文件、libzmq、msgpack 和 nlohmann-json 头文件。
+> JP5 使用 ROS2 Foxy；[JP6 安装](JETPACK6.md)使用 ROS2 Humble。两者都需要提供 `unitree_hg` 和 `unitree_api` 的匹配工作空间。向导配置这些路径；手动安装时，将 `ROS_SETUP` 和 `UNITREE_ROS_SETUP` 指向实际 setup 脚本。预编译包包含 ARM64 `sonic_state_reader` 和 `sonic_command_bridge`，不包含目标 ROS2 环境。源码构建还需要 ROS2 开发头文件、libzmq、msgpack 和 nlohmann-json 头文件。
 
 Set `CYCLONEDDS_URI` in `~/.config/onboardmimic/bridge.env` to a local DDS XML template.
 On explicit bridge/receiver startup, the direct robot-network route selects the
@@ -60,7 +60,7 @@ guessing eth0. The supported internal network is 192.168.123.0/24.
 
 > 将 `~/.config/onboardmimic/bridge.env` 的 `CYCLONEDDS_URI` 设为本地 DDS XML 模板。显式启动桥接/接收器时，根据直达机器人网络的路由选择实际网卡，在 `var/` 下生成私有 XML；原 XML 与网络路由保持不变。路由缺失或不明确时失败，不猜测 eth0。支持的内部网络为 192.168.123.0/24。
 
-Use [deployment by change scope](INCREMENTAL_DEPLOYMENT.md) for an existing source
+Use [deployment by change scope](INCREMENTAL_DEPLOYMENT_en.md) for an existing source
 snapshot deployment, or [full migration](UPGRADE.md) for installation/service layout
 changes. Native/control updates require stopped control; static resource updates
 do not. Preserve the previous installation and configuration for rollback.

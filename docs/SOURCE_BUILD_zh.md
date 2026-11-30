@@ -22,7 +22,7 @@ export UNITREE_ROS_SETUP=/path/to/workspace/with/unitree_hg/install/setup.bash
 bash onboardmimic/robots/unitree_g1/native_bridge/build.sh
 bash onboardmimic/backends/sonic/deploy/onboard/build_models.sh
 PYTHON=.venv/bin/python bash scripts/test.sh --core
-# 可选 PICO 映射依赖和完整测试：
+# 可选 PICO 映射依赖和控制端测试：
 .venv/bin/python -m pip install -r onboardmimic/backends/sonic/pico/requirements.txt
 PYTHON=.venv/bin/python bash scripts/test.sh --controller
 ```
@@ -70,10 +70,9 @@ TensorRT API 和 Foxy/Humble 依赖选择。
 TensorRT 引擎在目标 Jetson 上生成。[JP6 指南](JETPACK6.md)包含运行包和源码两种安装方式。公共源码修改需按目标平台重新构建、安装后才会在
 机器人上生效，合并代码不会自动更新服务。
 
-## 配置 OM + Lab / Configure OM + Lab
+## 配置 OM + Lab
 
 完成原生构建和目标机推理验证后，使用统一向导配置 OM 与 Lab：
-After native builds and target inference validation, configure both services through the unified wizard:
 
 ```bash
 .venv/bin/python scripts/validate_source.py --inference
@@ -81,5 +80,4 @@ After native builds and target inference validation, configure both services thr
 ```
 
 按需添加 `--pico`；默认安装 Lab，`--no-lab` 仅配置 OM。Lab 环境独立安装，服务以空闲状态启动。
-Add `--pico` when needed; Lab is included by default, while `--no-lab` selects OM only. Services start idle.
 Lab 的独立测试和全链路联调见 [Lab 开发说明](../lab/README.md)。

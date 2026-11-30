@@ -30,9 +30,11 @@ Peer credentials, direct-child ownership and generation checks reject unrelated
 or stale requests. Native state is authoritative for armed, fenced, estopped,
 phase and completion; a Python monitoring event alone grants no motor authority.
 
-准备阶段绑定本会话 WBC 子进程，首条有效输出到达时布防，站立、行进和模式切换均保持
-监测。异常退出或输出超时后隔离旧输出，由保护写入器接管。接管后不能靠晚到命令或
-更换 WBC 夺回控制权，须完成保护并显式重新准备。
+准备阶段在首条输出前绑定自有 WBC 子进程 PID；接受首条有效输出时原子布防，站立、行进和模式切换期间持续布防。子进程退出或超过 50 ms 没有新接受的命令时，隔离 WBC 输出流并请求保护。晚到包不能恢复已过期输出流；首条输出前退出仅提示，不执行保护动作。
+
+接管后拒绝旧 WBC 和替换 WBC 的输出流；完成或中止均不解除隔离。另一控制器需显式准备新会话后才能接管；reset 不能打断正在执行的保护。电机发布和取消在写入锁上串行化，取消确认后，被取消命令不能再发布。
+
+端点为服务所有者私有目录中的本机 SOCK_SEQPACKET socket。对端凭据、直接子进程归属和 generation 检查拒绝无关或过期请求。armed、fenced、estopped、phase 和 completion 以原生状态为准；Python 监测事件本身不授予电机控制权。
 
 Protective motion / 保护动作
 ---------------------------
@@ -61,9 +63,13 @@ joint-envelope violations cause damping fallback. Isolated joints remain zero
 in damping and emergency stop. The sequence reaches terminal damping at 7 s;
 completion marks the end of the timed trajectory. Verify ground contact onsite.
 
-收身幅度随俯仰变化选择，站立和行进分别使用对应过渡。超速关节先减速，再恢复收身。
-单关节指定故障或反馈无效时隔离该关节，其他关节执行受限动作；多故障、未知故障和
-反馈失效仍按退化路径处理。完成状态表示定时轨迹结束；接地情况与滚倒方向由现场观察确认。
+G1 执行器使用实测关节和骨盆 IMU；反馈须为有限值且在 30 ms 内新鲜，下述单关节隔离例外除外。动作采用收身姿态，并根据实测俯仰角速度调整踝部。站立进入使用 1.4 秒下蹲；运动中进入使用 0.12 秒速度过渡和 0.8 秒下蹲；明显倾斜时选择紧凑承接动作。关节目标、变化速率及预测力矩均受限。
+
+关节速度超过 15 rad/s 时，对超速关节减速，其余关节继续收身。减速使用零位置增益、零速度目标和有界阻尼。速度降至 10 rad/s 以下后，各关节通过 120 ms 增益过渡重新加入动作；仅因超速不会永久放弃收身。
+
+29 个身体关节中的任意一个发生 0x200 电机故障，或位置/速度反馈无效时，可使用单故障模式。故障关节零驱动隔离，健康关节继续执行姿态。该模式要求站立进入：健康关节实测速度不超过 2 rad/s，绝对 roll 不超过 0.2 rad，pitch 不超过 0.25 rad；不适用于任意故障码或多个故障关节。隔离锁存到健康状态下成功重新布防。
+
+IMU 无效/过期、不支持的反馈故障、写入超时或实测关节越界会转为阻尼。已隔离关节在阻尼和急停中仍保持零驱动。动作在 7 秒时进入终态阻尼；完成表示定时轨迹结束，接地情况由现场验证。
 
 Stops and replay / 停止与回放
 ----------------------------
@@ -74,9 +80,10 @@ Stops and replay / 停止与回放
 - Emergency stop explicitly cancels protection before terminating the owned WBC;
   the runtime must receive writer cancellation acknowledgement before claiming stop.
 
-停止行走、停止回放、异常退出和急停具有不同语义。正常回放结束或主动停止平滑返回
-Planner；异常执行故障才进入保护退出。急停优先级最高，可以取消正在执行的收身。
-普通停止请求与确认结果不能混为一谈。
+- 停止 Planner 运动仅清除行走请求，WBC 和保护继续运行。
+- 正常回放结束和停止回放平滑返回 Planner，保留 WBC 控制。
+- WBC 意外退出、回放执行故障或输出超时请求保护退出。
+- 急停先显式取消保护，再终止自有 WBC；运行端收到写入器取消确认后才能确认停止。
 
 Voice / 语音
 ------------
@@ -88,7 +95,9 @@ thread and never waits in the motor writer. Arming, preparation and normal
 Planner/replay stopping do not trigger this warning. Audio failure does not
 block protection; an API acknowledgement is not confirmation that sound was heard.
 
-异常接管时非阻塞播放两遍提示；准备姿态、布防和正常返回 Planner 不播放。
+每个 generation 的异常接管请求只触发一批音频，连续播放两遍：
+``控制停止，后滚保护。Controller off. Protection active.``
+内置音频为选定的 Yunxi 男声。音频由独立线程处理，电机写入端不等待播放。布防、准备姿态和正常 Planner/回放停止不播放提示。音频失败不阻塞保护；API 确认不表示现场已听到声音。
 
 Configuration and limits / 配置与边界
 -------------------------------------
@@ -103,9 +112,13 @@ opening the console does not enable or arm them.
 Another WBC must explicitly use the same sole writer, command freshness/session
 validation and owned-child lifecycle. Route all of its motor commands through
 that writer. The posture and joint order are specific to this G1. Active protection
-requires power and a functioning host and bridge. Record predicted torque limits,
+requires power and a functioning host and bridge. A different robot needs its own motion adaptation and validation. Record predicted torque limits,
 simulation contact forces and measured physical impacts as separate results.
+See ``VALIDATION.md`` for deployment identity and target/onsite validation, and
+``INCREMENTAL_DEPLOYMENT_en.md`` for deployment updates.
 
-更换 WBC 必须接入相同控制权和受保护写入端；更换本体还需要独立的动作适配与验证。
-部署身份、目标机验证和现场观察的范围见 ``VALIDATION.md``，更新流程见
-``INCREMENTAL_DEPLOYMENT.md``。
+桥接和运行端都配置 ``--experimental-protection-socket /PRIVATE_DIR/control.sock``；``run_bridge.sh`` 也接受 ``ONBOARDMIMIC_EXPERIMENTAL_PROTECTION_SOCKET``。目录必须预先存在、属于服务 UID 且禁止其他用户访问。语音需要桥接的 ``--protection-voice`` 选项。这些属于部署配置，打开控制台不会启用或布防。
+
+另一 WBC 必须显式接入相同唯一写入端、命令新鲜度/会话验证和自有子进程生命周期，全部电机命令均经过该写入端。姿态与关节顺序专属于此 G1；更换本体需要独立动作适配与验证。主动保护要求持续供电且主机、桥接正常工作。预测力矩限制、仿真接触力和实测物理冲击分别记录。
+
+部署身份、目标机验证和现场观察范围见 ``VALIDATION.md``；更新流程见 ``INCREMENTAL_DEPLOYMENT.md``。

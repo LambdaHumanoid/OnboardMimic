@@ -101,9 +101,9 @@ One **target speed** applies to every walking direction. Default: 0.5 m/s. The p
 
 <a id="pico-setup"></a>
 
-## PICO full-body Pose (optional, disabled by default)
+## PICO full-body Pose (optional)
 
-Select PICO in the wizard or pass `--pico` to install mapping dependencies, download/build the image, configure devices and the receiver service, and start reception only. Docker operations use sudo; no Docker group membership or new login is required. If Docker is missing, follow the prompt to run `sudo apt-get install -y docker.io`, then retry. Continue to [headset setup](#pico-headset); do not repeat image/service installation.
+The JP5 wizard asks whether to enable PICO; the JP6 installer includes it by default and accepts `--no-pico` for Planner only. Select PICO in the wizard or pass `--pico` to install mapping dependencies, download/build the image, configure devices and the receiver service, and start reception only. Docker operations use sudo; no Docker group membership or new login is required. If Docker is missing, follow the prompt to run `sudo apt-get install -y docker.io`, then retry. Continue to [headset setup](#pico-headset); do not repeat image/service installation.
 
 <a id="pico-headset"></a>
 
@@ -187,4 +187,4 @@ The skeleton preview uses the exact `smpl_joints` in the SONIC Pose packet, with
 
 Before entering Pose, the runtime transforms PICO arm positions into the SMPL root frame and compares normalized left/right upper-arm and forearm directions. Translation and body size do not affect this comparison. Entry requires 0.3 seconds of continuously consistent fresh samples. A difference above 60 degrees, or missing/degenerate arm positions, keeps entry pending; after 0.3 seconds it reports a tracking/mapping error. Correct input must remain consistent for 0.3 seconds before retrying manually. This admission check does not change active Pose motion or replace existing stop protections. Thresholds are software-tested defaults. Calibrate with actual tracking data and check tracking accuracy separately from position/rotation consistency.
 
-On PICO Pose entry, the current human reference is held while motor commands blend from the held robot command toward the policy target over two seconds. Live tracking is released only after native completion feedback. Hold your pose during this phase. Stream loss, stop or a five-second acknowledgement timeout cancels entry; it never retries automatically. This transition does not correct tracking errors or disable speed/fault protections.
+On PICO Pose entry, the current human reference is held while motor commands blend from the held robot command toward the policy target over two seconds. The page shows the posture-transition state. Live tracking is released only after native completion feedback. Hold your pose during this phase. Stream loss, stop or a five-second acknowledgement timeout cancels entry; it never retries automatically. This transition does not correct tracking errors or disable speed/fault protections.

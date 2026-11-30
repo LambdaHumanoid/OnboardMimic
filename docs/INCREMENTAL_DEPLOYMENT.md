@@ -1,5 +1,7 @@
 # 按变更范围部署（完整源码快照）
 
+[English](INCREMENTAL_DEPLOYMENT_en.md) · 简体中文
+
 `python -m scripts.deploy_incremental` 使用完整 `source-manifest.json` 比较版本，不要求暂存或丢弃工作区。保留旧版本，不在运行中的目录直接修改文件。首次使用需要安装新版 OM Console 和 Lab Console 的资源版本支持；首次切换前仍检查回放/采集是否结束。**该流程不自动启动 SONIC、准备姿态或电机桥。**
 
 | 变更 | 操作 | 控制要求 |
