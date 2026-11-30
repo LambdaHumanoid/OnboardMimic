@@ -98,18 +98,6 @@ The [v0.2.0 packages](https://github.com/LambdaHumanoid/OnboardMimic/releases/ta
 
 > [v0.2.0 安装包](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.0) 区分 JP5 与 JP6；JP6 文件名含 `-jp6`，引擎在目标 Jetson 上生成。平台详情见[验证范围](docs/VALIDATION.md)，定制构建见[源码指南](docs/SOURCE_BUILD_zh.md)。
 
-<a id="community"></a>
-
-## 🤝 Community validation / 社区共建
-
-**JP5 and JP6 are both validated platforms.** We welcome contributions on either platform: testing additional JetPack/L4T versions, improving installation and controls, and adapting more hardware configurations.
-
-Share your hardware/software versions, any required changes, and test results through an [Issue](https://github.com/LambdaHumanoid/OnboardMimic/issues) or [Pull Request](https://github.com/LambdaHumanoid/OnboardMimic/pulls). Use the [validation scope](docs/VALIDATION.md) as a reference. Confirmed results can be added to the **verified configurations list**, recording the exact versions, tested features and contributor credit.
-
-> **JP5 和 JP6 均为已验证平台。** 欢迎在任一平台参与共建：测试更多 JetPack/L4T 版本、改进安装与操控体验、适配更多硬件配置。
->
-> 通过 [Issue](https://github.com/LambdaHumanoid/OnboardMimic/issues) 或 [Pull Request](https://github.com/LambdaHumanoid/OnboardMimic/pulls) 分享软硬件版本、必要的修改和测试结果，并参考[验证范围](docs/VALIDATION.md)。确认结果后，我们可以将该配置加入**已验证版本列表**，注明具体版本、已验证功能与贡献者。
-
 <a id="lab"></a>
 
 ## 🧪 OnboardMimic Lab · Recording & replay / 数采与回放
@@ -180,15 +168,21 @@ Questions, feedback, or a deployment story? Reach Yiming Jiang at [jiangyimingjy
 
 > 有问题、建议，或想分享部署经历？通过 [jiangyimingjym@buaa.edu.cn](mailto:jiangyimingjym@buaa.edu.cn) 联系 Yiming Jiang。
 
-## 🤝 Contributing / 参与贡献
+<a id="community"></a>
+
+## 🤝 Community & contributing / 社区共建与参与贡献
 
 Help bring more great controllers onboard. We welcome new WBC backends, robot adaptations, easier installation, bug fixes and clearer documentation. Every contribution counts—whether it is code, a deployment report or a suggestion.
 
 > 一起让更多优秀的控制器实现板载部署。欢迎接入新的 WBC、适配更多机器人、改进安装流程、修复问题和完善文档。代码、部署反馈和建议，都是对项目的贡献。
 
-Have an idea or found a problem? Open an [Issue](https://github.com/LambdaHumanoid/OnboardMimic/issues) or submit a [Pull Request](https://github.com/LambdaHumanoid/OnboardMimic/pulls).
+**JP5 and JP6 are both validated platforms.** We welcome contributions on either platform: testing additional JetPack/L4T versions, improving installation and controls, and adapting more hardware configurations.
 
-> 有想法或遇到问题？欢迎提交 [Issue](https://github.com/LambdaHumanoid/OnboardMimic/issues) 或 [Pull Request](https://github.com/LambdaHumanoid/OnboardMimic/pulls)。
+Share your hardware/software versions, any required changes, and test results through an [Issue](https://github.com/LambdaHumanoid/OnboardMimic/issues) or [Pull Request](https://github.com/LambdaHumanoid/OnboardMimic/pulls). Use the [validation scope](docs/VALIDATION.md) as a reference. Confirmed results can be added to the **verified configurations list**, recording the exact versions, tested features and contributor credit.
+
+> **JP5 和 JP6 均为已验证平台。** 欢迎在任一平台参与共建：测试更多 JetPack/L4T 版本、改进安装与操控体验、适配更多硬件配置。
+>
+> 通过 [Issue](https://github.com/LambdaHumanoid/OnboardMimic/issues) 或 [Pull Request](https://github.com/LambdaHumanoid/OnboardMimic/pulls) 分享软硬件版本、必要的修改和测试结果，并参考[验证范围](docs/VALIDATION.md)。确认结果后，我们可以将该配置加入**已验证版本列表**，注明具体版本、已验证功能与贡献者。
 
 Thank you to everyone helping build OnboardMimic! / 感谢每一位参与 OnboardMimic 共建的贡献者！
 
