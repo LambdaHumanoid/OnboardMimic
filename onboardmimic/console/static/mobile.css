@@ -29,3 +29,6 @@ body{margin:0;overscroll-behavior:none}main{min-width:0;max-width:1100px;padding
 @media(max-height:360px) and (orientation:landscape){
  .controls{--stick-size:min(104px,calc((100vw - 88px - 2 * max(12px,env(safe-area-inset-left),env(safe-area-inset-right)))/2))}
 }
+
+/* Keep the model selector readable on compact consoles. */
+.mobile .platform{flex-wrap:wrap}.mobile #sonic-model{width:112px}

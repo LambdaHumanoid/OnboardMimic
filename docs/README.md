@@ -23,6 +23,8 @@ Both platform wizards install OM and Lab by default; use `--no-lab` for OM only.
 
 ## 使用 / Operation
 
+- SONIC 模型选择 / Model selection：[中文](SONIC_MODELS.md) · [English](SONIC_MODELS_en.md)
+
 - 控制台与 PICO / Controls and PICO：[中文](CONTROL_EXTENSIONS_zh.md) · [English](CONTROL_EXTENSIONS.md)
 - [Lab 数采、数据处理和回放 / Recording, processing and replay](../lab/docs/README.md)
 - 录制就绪条件 / Recording readiness：[中文](SONIC_RECORD_READY.md) · [English](SONIC_RECORD_READY_en.md)

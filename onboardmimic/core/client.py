@@ -42,6 +42,7 @@ class OnboardClient:
 
     def command(self, action, **confirmations):
         allowed = {'confirm_experimental_protection', 'confirm_landing_execution'}
+        if action == 'select_sonic_model': allowed.add('model')
         if set(confirmations) - allowed:
             raise ValueError('Unknown command confirmation field')
         # An emergency stop never waits behind an in-flight movement request.

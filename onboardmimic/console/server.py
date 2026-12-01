@@ -101,6 +101,8 @@ class Console:
 
     def _command(self, x):
         action = x.get('action')
+        if action == 'select_sonic_model':
+            return self.backend.command(action, model=x.get('model'))
         if action == 'connect_services':
             s = self.status()
             if not s['setup_available']: raise ValueError('请先停止 控制器，或等待连接完成')

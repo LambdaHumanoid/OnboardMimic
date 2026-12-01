@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const nodes=new Map();function node(id){if(!nodes.has(id))nodes.set(id,{dataset:{},style:{},classList:{toggle(){}},setAttribute(){},addEventListener(){},append(){},querySelector:()=>node(Symbol()),textContent:''});return nodes.get(id)}
+const nodes=new Map();function node(id){if(!nodes.has(id))nodes.set(id,{dataset:{},style:{},classList:{toggle(){}},setAttribute(){},addEventListener(){},append(){},replaceChildren(){},querySelector:()=>node(Symbol()),textContent:''});return nodes.get(id)}
 let timer,failed=true,status={state:'active',epoch:'one',pids:[1],capabilities:[],telemetry:{}};
 const ctx={console,Date,Math,crypto:{randomUUID:()=> 'test'},AbortSignal,setInterval(){},setTimeout:f=>timer=f,
  document:{body:node('body'),createElement:()=>node(Symbol()),getElementById:node,querySelectorAll:()=>[],addEventListener(){}},

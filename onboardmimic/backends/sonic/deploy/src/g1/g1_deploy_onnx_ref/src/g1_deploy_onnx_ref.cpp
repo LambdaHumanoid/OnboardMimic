@@ -107,6 +107,7 @@
 // Robot parameters
 #include "../include/robot_parameters.hpp"
 #include "../include/policy_parameters.hpp"
+#include "../include/motor_gain_profile.hpp"
 
 // Input interface and input handlers
 #include "../include/input_interface/keyboard_handler.hpp"
@@ -470,6 +471,7 @@ class G1Deploy {
     bool direct_upper_body_control_ = false;
     bool direct_upper_body_arm_only_ = false;
     bool direct_upper_body_skip_wrist_ = false;
+    motor_gain_profile::Profile motor_gains_{"legacy", kps, kds};
     double direct_upper_body_kp_scale_ = 1.0;
     double direct_upper_body_kd_scale_ = 1.0;
     std::array<bool, 3> waist_lock_axes_ = {false, false, false};
@@ -2543,6 +2545,7 @@ class G1Deploy {
               {"motion_joint_positions_lowerbody_10frame_step1", 120, [this](std::vector<double>& buf, size_t offset) { return GatherMotionJointPositionsMultiFrame(buf, offset, 10, 1, lower_body_joint_mujoco_order_in_isaaclab_index); }},
               {"motion_joint_velocities_lowerbody_10frame_step1", 120, [this](std::vector<double>& buf, size_t offset) { return GatherMotionJointVelocitiesMultiFrame(buf, offset, 10, 1, lower_body_joint_mujoco_order_in_isaaclab_index); }},
               {"motion_joint_positions_wrists_10frame_step1", 60, [this](std::vector<double>& buf, size_t offset) { return GatherMotionJointPositionsMultiFrame(buf, offset, 10, 1, wrist_joint_isaaclab_order_in_isaaclab_index); }},
+              {"motion_joint_positions_wrists_4frame_step1", 24, [this](std::vector<double>& buf, size_t offset) { return GatherMotionJointPositionsMultiFrame(buf, offset, 4, 1, wrist_joint_isaaclab_order_in_isaaclab_index); }},
               {"motion_joint_positions_wrists_2frame_step1", 12, [this](std::vector<double>& buf, size_t offset) { return GatherMotionJointPositionsMultiFrame(buf, offset, 2, 1, wrist_joint_isaaclab_order_in_isaaclab_index); }},
               {"motion_joint_velocities_wrists_10frame_step1", 60, [this](std::vector<double>& buf, size_t offset) { return GatherMotionJointVelocitiesMultiFrame(buf, offset, 10, 1, wrist_joint_isaaclab_order_in_isaaclab_index); }},
               {"motion_joint_positions_5frame_step5", 145, [this](std::vector<double>& buf, size_t offset) { return GatherMotionJointPositionsMultiFrame(buf, offset, 5, 5); }},
@@ -2553,6 +2556,7 @@ class G1Deploy {
               {"smpl_joints_10frame_step5", 720, [this](std::vector<double>& buf, size_t offset) { return GatherMotionSmplJointsMultiFrame(buf, offset, 10, 5); }},  // 24*3*10
               {"smpl_joints_10frame_step1", 720, [this](std::vector<double>& buf, size_t offset) { return GatherMotionSmplJointsMultiFrame(buf, offset, 10, 1); }},  // 24*3*10
               {"smpl_joints_lower_10frame_step1", 270, [this](std::vector<double>& buf, size_t offset) {return GatherMotionSmplJointsMultiFrame(buf, offset, 10, 1, {0,1,2,4,5,7,8,10,11}); }},  // 9*3*10 lower body joints
+              {"smpl_joints_4frame_step1", 288, [this](std::vector<double>& buf, size_t offset) { return GatherMotionSmplJointsMultiFrame(buf, offset, 4, 1); }},
               {"smpl_joints_2frame_step1", 144, [this](std::vector<double>& buf, size_t offset) { return GatherMotionSmplJointsMultiFrame(buf, offset, 2, 1); }},  // 24*3*10
               {"smpl_pose", 63, [this](std::vector<double>& buf, size_t offset) { return GatherMotionSmplPosesMultiFrame(buf, offset, 1, 1); }},  // 21*3
               {"smpl_pose_5frame_step5", 315, [this](std::vector<double>& buf, size_t offset) { return GatherMotionSmplPosesMultiFrame(buf, offset, 5, 5); }},  // 21*3*5
@@ -2561,6 +2565,7 @@ class G1Deploy {
               {"smpl_elbow_wrist_poses_10frame_step1", 120, [this](std::vector<double>& buf, size_t offset) { return GatherMotionSmplPosesMultiFrame(buf, offset, 10, 1, {17, 18, 19, 20}); }},  // 4*3*10
               {"smpl_root_z_10frame_step1", 10, [this](std::vector<double>& buf, size_t offset) { return GatherMotionRootZPositionMultiFrame(buf, offset, 10, 1); }},
               {"smpl_anchor_orientation_10frame_step1", 60, [this](std::vector<double>& buf, size_t offset) { return GatherMotionAnchorOrientationMutiFrame(buf, offset, 10, 1); }},
+              {"smpl_anchor_orientation_4frame_step1", 24, [this](std::vector<double>& buf, size_t offset) { return GatherMotionAnchorOrientationMutiFrame(buf, offset, 4, 1); }},
               {"smpl_anchor_orientation_2frame_step1", 12, [this](std::vector<double>& buf, size_t offset) { return GatherMotionAnchorOrientationMutiFrame(buf, offset, 2, 1); }},
               // SMPL heading-only variants (mode=1, matches Python smpl_root_ori_heading_multi_future)
               {"smpl_anchor_orientation_heading_10frame_step1", 60, [this](std::vector<double>& buf, size_t offset) { return GatherMotionAnchorOrientationMutiFrame(buf, offset, 10, 1, 1); }},
@@ -3023,7 +3028,8 @@ class G1Deploy {
           lower_body_impact_damper::kDefaultExtraKdNmPerRadS,
       std::size_t lower_body_impact_damper_hold_ticks =
           lower_body_impact_damper::kDefaultHoldTicks,
-      bool lower_body_impact_damper_all_monitored = false)
+      bool lower_body_impact_damper_all_monitored = false,
+      motor_gain_profile::Profile motor_gains = {"legacy", kps, kds})
       : time_(0.0),
         publish_dt_(0.002),
         control_dt_(0.02),
@@ -3112,6 +3118,8 @@ class G1Deploy {
         //env(ORT_LOGGING_LEVEL_WARNING, "G1Deploy"),
         model_path(model_file_path),
         planner_path(planner_file_path) {
+
+      motor_gains_ = std::move(motor_gains);
 
       if (!brainco_hand_safety::IsThresholdValid(brainco_close_threshold_)) {
         throw std::invalid_argument(
@@ -3731,7 +3739,9 @@ class G1Deploy {
         for(const auto& mode:encoder_config_.encoder_modes)parameters["encoder_modes"].push_back({{"name",mode.name},{"mode_id",mode.mode_id},{"required_observations",mode.required_observations}});
         parameters["encoder_fp16"]=encoder_config_.use_fp16;
         parameters["isaaclab_to_mujoco"]=isaaclab_to_mujoco;parameters["mujoco_to_isaaclab"]=mujoco_to_isaaclab;
-        parameters["action_scale"]=g1_action_scale;parameters["default_angles"]=default_angles;parameters["kp"]=kps;parameters["kd"]=kds;
+        parameters["action_scale"]=g1_action_scale;parameters["default_angles"]=default_angles;parameters["kp"]=motor_gains_.kp;parameters["kd"]=motor_gains_.kd;
+        parameters["motor_gain_profile_id"]=motor_gains_.id;
+        parameters["joint_measured_speed_limit_rad_s"]=joint_measured_speed_limit_rad_s_;
         J manifest={{"schema","onboardmimic.sonic.native-manifest"},{"schema_version",2},{"layout",layout},
           {"encoder_layout",encoder_layout},{"input_dimension",obs_buffer_.size()},
           {"period_ns",uint64_t(control_dt_*1e9)},{"parameters",parameters},
@@ -4177,8 +4187,8 @@ class G1Deploy {
         motor_command_tmp.tau_ff.at(i) = 0.0;
         motor_command_tmp.q_target.at(i) = static_cast<float>(default_angles[i]);
         motor_command_tmp.dq_target.at(i) = 0.0;
-        motor_command_tmp.kp.at(i) = kps[i];
-        motor_command_tmp.kd.at(i) = kds[i];
+        motor_command_tmp.kp.at(i) = motor_gains_.kp[i];
+        motor_command_tmp.kd.at(i) = motor_gains_.kd[i];
       }
       time_ += control_dt_;
       if (time_ < duration_) {
@@ -4461,8 +4471,8 @@ class G1Deploy {
               mujoco_to_isaaclab[policy_index]);
           q_target_policy_order[policy_index] =
               last_action[policy_index] * g1_action_scale[hardware_index];
-          kp_policy_order[policy_index] = kps[hardware_index];
-          kd_policy_order[policy_index] = kds[hardware_index];
+          kp_policy_order[policy_index] = motor_gains_.kp[hardware_index];
+          kd_policy_order[policy_index] = motor_gains_.kd[hardware_index];
         }
         const auto guard_result = lower_body_observation_guard_.Update(
             state_index, body_q, body_dq, q_target_policy_order,
@@ -4689,8 +4699,8 @@ class G1Deploy {
         last_action[i] = static_cast<double>(floatarr[i]);
         motor_command_tmp.q_target.at(i) = static_cast<float>(default_angles[i] + action_value);
         motor_command_tmp.tau_ff.at(i) = 0.0;
-        motor_command_tmp.kp.at(i) = kps[i];
-        motor_command_tmp.kd.at(i) = kds[i];
+        motor_command_tmp.kp.at(i) = motor_gains_.kp[i];
+        motor_command_tmp.kd.at(i) = motor_gains_.kd[i];
         motor_command_tmp.dq_target.at(i) = 0.0;
       }
       if (direct_upper_body_control_ && has_upper_body_data_) {
@@ -5985,6 +5995,10 @@ class G1Deploy {
  * The main loop sleeps until the operator issues a stop signal or ROS2 shuts down.
  */
 int main(int argc, char const* argv[]) {
+  if (argc == 2 && std::string(argv[1]) == "--gain-profile-version") {
+    std::cout << "OM_SONIC_GAIN_PROFILE_V1" << std::endl;
+    return 0;
+  }
   std::cout << "[DEBUG] Program starting..." << std::endl;
   if (argc < 4) {
     std::cout << "Usage: " << argv[0] << " <network_interface> <policy_file> <motion_data_path> [OPTIONS]"
@@ -6060,6 +6074,7 @@ int main(int argc, char const* argv[]) {
     std::cout << "  --lower-body-impact-damper-all-monitored: damp all six knees/ankles" << std::endl;
     std::cout << "                                   after any calibrated lower-leg event" << std::endl;
     std::cout << "  --obs-config <path>: specify observation configuration YAML file" << std::endl;
+    std::cout << "  --motor-gains-json <json>: explicit 29-joint hardware-order WBC gains" << std::endl;
     std::cout << "  --encoder-file <path>: specify encoder ONNX file (optional)" << std::endl;
     std::cout << "  --planner-precision <16|32>: specify precision to run the planner model at (default: 16)" << std::endl;
     std::cout << "  --policy-precision <16|32>: specify precision to run the policy model at (default: 32)" << std::endl;
@@ -6123,6 +6138,8 @@ int main(int argc, char const* argv[]) {
   std::string modelFile = argv[2];
   std::string motionDataPath = argv[3];
   std::string plannerFile = "";
+  motor_gain_profile::Profile motorGains{"legacy", kps, kds};
+  bool motorGainsConfigured = false;
 
   // Parse optional arguments
   bool disableCrcCheck = false;\
@@ -6606,6 +6623,18 @@ int main(int argc, char const* argv[]) {
       } else {
         std::cerr << "Error: --obs-config requires a path argument" << std::endl;
         exit(1);
+      }
+    } else if (std::string(argv[i]) == "--motor-gains-json") {
+      if (motorGainsConfigured || i + 1 >= argc) {
+        std::cerr << "Error: --motor-gains-json requires one profile" << std::endl;
+        return 1;
+      }
+      try {
+        motorGains = motor_gain_profile::Parse(argv[++i]);
+        motorGainsConfigured = true;
+      } catch (const std::exception& error) {
+        std::cerr << "Error: " << error.what() << std::endl;
+        return 1;
       }
     } else if (std::string(argv[i]) == "--encoder-file") {
       if (i + 1 < argc) {
@@ -7128,7 +7157,8 @@ int main(int argc, char const* argv[]) {
     lowerBodyImpactDamperEnabled,
     lowerBodyImpactDamperExtraKd,
     static_cast<std::size_t>((lowerBodyImpactDamperHoldMs + 19) / 20),
-    lowerBodyImpactDamperAllMonitored
+    lowerBodyImpactDamperAllMonitored,
+    motorGains
   );
   std::cout << "[DEBUG] G1Deploy object created successfully!" << std::endl;
   

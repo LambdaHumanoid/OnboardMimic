@@ -85,6 +85,14 @@ class Lifecycle(Gateway):
     def telemetry(self):
         return self.robot.telemetry(self.latest, self.baseline, self.clock())
 
+    @property
+    def joint_speed_limit_rad_s(self):
+        return getattr(self.backend, 'joint_speed_limit_rad_s',
+                       getattr(self.robot, 'joint_speed_limit_rad_s', None))
+
+    def feedback_safe(self, telemetry):
+        return self.backend.feedback_safe(self.robot, telemetry)
+
     def feedback_ready(self):
         return not self.require_continuity or self.robot.feedback_ready(self.latest,self.clock())
 
@@ -106,7 +114,7 @@ class Lifecycle(Gateway):
             if estop:self.protection.stop('estop', estop=True)
             elif error:
                 t=self.telemetry()
-                self.protection.fault(error, bool(self.robot.safe(t) and self.feedback_ready()))
+                self.protection.fault(error, bool(self.feedback_safe(t) and self.feedback_ready()))
             else:self.protection.stop()
         except Exception:
             self.protection_adapter_error = 'Protection diagnostics unavailable'
@@ -139,13 +147,13 @@ class Lifecycle(Gateway):
                 return
             t = self.telemetry()
             try:
-                self.protection.observe(self.alive(), bool(self.robot.safe(t) and self.feedback_ready()))
+                self.protection.observe(self.alive(), bool(self.feedback_safe(t) and self.feedback_ready()))
             except Exception:
                 self.protection_adapter_error = 'Protection diagnostics unavailable'
             if not self.alive():
                 self.halt('机载控制进程已退出')
                 return
-            if not self.robot.safe(t):
+            if not self.feedback_safe(t):
                 self.halt('真实状态/IMU失效、关节故障或超速，已终止控制进程')
                 return
             # Log progress is needed only during startup. Active feedback and
@@ -244,7 +252,7 @@ class Lifecycle(Gateway):
             value['status_snapshot_age_ms'] = max(0., (self.clock()-view._status_at)*1000)
             feedback_ready = self.feedback_ready()
             telemetry = self.telemetry()
-            safe = self.robot.safe(telemetry)
+            safe = self.feedback_safe(telemetry)
             failures = []
             if self.phase != view.phase: failures.append('recording_control_state_changed')
             if self.process is not view.process: failures.append('recording_control_process_changed')
@@ -253,7 +261,7 @@ class Lifecycle(Gateway):
                 if not telemetry.get('fresh'): reason = 'recording_joint_feedback_stale'
                 elif not telemetry.get('valid'): reason = 'recording_joint_feedback_invalid'
                 elif telemetry.get('faults'): reason = 'recording_joint_fault'
-                elif telemetry.get('max_speed_rad_s', 99) > 12.5: reason = 'recording_joint_overspeed'
+                elif self.joint_speed_limit_rad_s is not None and telemetry.get('max_speed_rad_s', 99) > self.joint_speed_limit_rad_s: reason = 'recording_joint_overspeed'
                 else: reason = 'recording_robot_unsafe'
                 failures.append(reason)
             if value['status_snapshot_age_ms'] > 250: failures.append('recording_status_snapshot_expired')
@@ -278,7 +286,7 @@ class Lifecycle(Gateway):
                     for topic in ('rt/lowstate','rt/secondary_imu','rt/continuity') if topic in self.latest},
                 feedback_fresh=telemetry.get('fresh'),
                 feedback_valid=telemetry.get('valid'), joint_faults=telemetry.get('faults'),
-                max_joint_speed_rad_s=telemetry.get('max_speed_rad_s'), joint_speed_limit_rad_s=12.5,
+                max_joint_speed_rad_s=telemetry.get('max_speed_rad_s'), joint_speed_limit_rad_s=self.joint_speed_limit_rad_s,
                 native_record_ready=lab.get('record_ready') is True, native_reason=lab.get('reason', ''))
             if failures:
                 # Preserve a native fault; a snapshot refresh cannot clear it.
@@ -295,12 +303,17 @@ class Lifecycle(Gateway):
         t = self.telemetry()
         alive = self.alive()
         pose = self.pose_reader.snapshot() if self.pose_reader else {}
+        model_status = self.backend.model_status() if hasattr(self.backend, 'model_status') else None
+        if model_status is not None:
+            replay = getattr(self, 'reference_replay', None)
+            model_status['switch_available'] = self.phase == 'stopped' and not alive and not (replay and replay.busy)
         value = dict(state=self.phase, mode='onboard_real' if self.physical else 'onboard_isolated',
+                    sonic_model=model_status,
                     robot=self.robot.label, robot_id=self.robot.id, backend=self.backend.id,
                     backend_label=self.backend.label, capabilities=sorted(self.backend.capabilities),
                     motion_enabled=self.physical, pids=[self.process.pid] if alive else [],
-                    pose_ready=self.phase == 'prepared' and self.robot.safe(t),
-                    prepare_available=self.phase in ('stopped', 'error') and not alive and self.robot.safe(t),
+                    pose_ready=self.phase == 'prepared' and self.feedback_safe(t),
+                    prepare_available=self.phase in ('stopped', 'error') and not alive and self.feedback_safe(t),
                     control_transferred=self.phase == 'active',
                     prepare_seconds=self.backend.prepare_seconds, reference_planner_handoff_seconds=self.backend.handoff_seconds,
                     workflow_error=self.failure,
@@ -386,7 +399,7 @@ class Lifecycle(Gateway):
         return replay.load_bytes(payload)
 
     def stationary(self, t):
-        return bool(self.input_mode == 'planner' and not self.mode_pending and self.phase == 'active' and self.robot.safe(t) and t.get('upright') and
+        return bool(self.input_mode == 'planner' and not self.mode_pending and self.phase == 'active' and self.feedback_safe(t) and t.get('upright') and
                     t['max_speed_rad_s'] < .6 and
                     not self.lease.move and not self.lease.turn and self.still_since is not None and
                     self.clock()-self.still_since >= .5)
@@ -411,6 +424,18 @@ class Lifecycle(Gateway):
                 raise ValueError('未知接口')
             if route == '/api/controller' and x.get('action') == 'estop':
                 self.halt(estop=True)
+                return self.status()
+            if route == '/api/controller' and x.get('action') == 'select_sonic_model':
+                self.validate(x)
+                replay = getattr(self, 'reference_replay', None)
+                if self.phase != 'stopped' or self.alive() or (replay and replay.busy):
+                    raise ValueError('请先停止控制器再切换 SONIC 模型')
+                if not hasattr(self.backend, 'select_model'):
+                    raise ValueError('Backend does not support model selection')
+                self.backend.select_model(x.get('model'))
+                self.epoch = secrets.token_hex(16)
+                self.sequence.clear()
+                self._query_cache = None
                 return self.status()
             replay=getattr(self,'reference_replay',None)
             if replay and replay.busy:
@@ -457,7 +482,7 @@ class Lifecycle(Gateway):
                         raise ValueError('准备姿态将开始持续监测并在首条 WBC 输出时自动布防；请刷新控制台并确认')
                     if self.phase not in ('stopped', 'error') or self.alive():
                         raise ValueError('请先急停再重新准备')
-                    if not self.robot.safe(self.telemetry()):
+                    if not self.feedback_safe(self.telemetry()):
                         raise ValueError('桥接反馈未就绪；未启动控制器')
                     # This guard must inspect live conflicts, not a cached preflight report.
                     guard_started = time.monotonic_ns()
@@ -470,7 +495,7 @@ class Lifecycle(Gateway):
                             ticket_age_ms=(self.clock()-float(x['ticket'].split(':')[0]))*1000)))
                     # A slow guard must not turn stale feedback/tickets into permission.
                     self.validate_fresh(x)
-                    if not self.robot.safe(self.telemetry()):
+                    if not self.feedback_safe(self.telemetry()):
                         raise ValueError('检查期间反馈过期')
                     if self.protection_executor:
                         reset_started = time.monotonic_ns()
@@ -482,7 +507,7 @@ class Lifecycle(Gateway):
                                 reset_ms=(time.monotonic_ns()-reset_started)/1e6,
                                 ticket_age_ms=(self.clock()-float(x['ticket'].split(':')[0]))*1000)))
                         self.validate_fresh(x)
-                        if not self.robot.safe(self.telemetry()):
+                        if not self.feedback_safe(self.telemetry()):
                             raise ValueError('保护会话初始化期间反馈过期')
                     self.lease = PlannerLease(self.lease.default_speed, max_speed=self.backend.max_speed)
                     self.failure = ''
@@ -502,7 +527,7 @@ class Lifecycle(Gateway):
                 elif action == 'start_policy':
                     if self.protection_executor and x.get('confirm_experimental_protection') is not True:
                         raise ValueError('启动将布防实验性落地保护；请刷新控制台并确认')
-                    if self.phase != 'prepared' or not self.robot.safe(self.telemetry()) or not self.alive():
+                    if self.phase != 'prepared' or not self.feedback_safe(self.telemetry()) or not self.alive():
                         raise ValueError('请先完成回正且保持有效反馈')
                     self.phase = 'starting_policy'
                     self.phase_deadline = now+self.backend.handoff_timeout
@@ -523,7 +548,7 @@ class Lifecycle(Gateway):
     def select_mode(self,mode,x):
         if mode not in self.backend.capabilities:
             raise ValueError('控制器不支持此模式：'+mode)
-        if self.phase!='active' or not self.alive() or not self.robot.safe(self.telemetry()):
+        if self.phase!='active' or not self.alive() or not self.feedback_safe(self.telemetry()):
             raise ValueError('请先启动控制器并保持反馈有效')
         if self.mode_pending:raise ValueError('模式正在切换，请等待控制器确认')
         if mode==self.input_mode:return
@@ -575,6 +600,6 @@ class Lifecycle(Gateway):
             raise ValueError('控制器不支持 Planner')
         if self.input_mode != 'planner' or self.mode_pending:
             raise ValueError('Pose 接管或切换中，Planner 指令已拒绝')
-        if self.phase != 'active' or not self.alive() or not self.robot.safe(self.telemetry()):
+        if self.phase != 'active' or not self.alive() or not self.feedback_safe(self.telemetry()):
             raise ValueError('请先准备姿态并启动 控制器，且保持有效反馈')
         self.lease.accept(x, now)

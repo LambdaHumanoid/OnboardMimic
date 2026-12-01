@@ -25,9 +25,10 @@ def feedback(latest, target, now):
         return {'fresh': False, 'valid': False}
 
 
-def safe(t):
-    return bool(t.get('fresh') and t.get('valid') and not t.get('faults')
-                and t.get('max_speed_rad_s', 99) <= 12.5)
+def safe(t, *, speed_limit_rad_s=12.5):
+    return bool(type(speed_limit_rad_s) in (int, float) and math.isfinite(speed_limit_rad_s)
+                and speed_limit_rad_s > 0 and t.get('fresh') and t.get('valid') and not t.get('faults')
+                and t.get('max_speed_rad_s', 99) <= speed_limit_rad_s)
 
 
 def joint_health(latest, now):

@@ -94,6 +94,10 @@ class S0Backend(ABC):
     def transport(self, gateway, robot):
         """Create the backend command/feedback transport, without starting it."""
 
+    def feedback_safe(self, robot, telemetry):
+        """Apply the installed backend/robot pair's feedback admission policy."""
+        return robot.safe(telemetry)
+
     def installer(self, robot):
         """Return a pair-specific setup entrypoint, or reject before any mutation."""
         raise ValueError("No installer for "+robot.id+"/"+self.id)

@@ -33,6 +33,13 @@
   p.oncontextmenu=e=>e.preventDefault();
  });
  function render(s){if(messageScope!==scope(s))localMessage='';paintHealth(s);document.body.dataset.controllerState=s.state||"unavailable";window.onboardMimicPlatform.update(s);state=s;last=Date.now();const t=s.telemetry||{};ready=s.capabilities?.includes('planner')&&s.planner_control_allowed&&s.state==='active'&&s.input_mode==='planner'&&!s.mode_switch_pending&&t.fresh&&t.valid&&!t.faults?.length;if(!ready)release();dirs.forEach(b=>b.disabled=!ready||commandBusy);document.querySelectorAll('[data-stick]').forEach(p=>p.setAttribute('aria-disabled',String(!ready||commandBusy)));$('speed').disabled=!ready||held.size>0||commandBusy;if(Number.isFinite(s.max_speed))$('speed').max=s.max_speed;for(const mode of ['planner','pose'])$(mode+'-tab').hidden=!s.capabilities?.includes(mode);if(!speedEdited&&Number.isFinite(s.default_speed))$('speed').value=s.default_speed;
+ const model=s.sonic_model;const modelSelect=$('sonic-model');
+ if(modelSelect){
+  const options=model?.options||[];const key=JSON.stringify(options);
+  if(modelSelect.dataset.options!==key){modelSelect.replaceChildren(...options.map(item=>{const o=document.createElement('option');o.value=item.id;o.textContent=item.label+(item.installed?'':' · 未安装或未验证');o.setAttribute('data-i18n','');o.disabled=!item.installed;return o}));modelSelect.dataset.options=key}
+  modelSelect.value=model?.selected||'';modelSelect.disabled=commandBusy||!model?.switch_available;
+  $('sonic-model-note').textContent=!model?'等待版本状态':model.switch_available?'选择版本后，下次准备姿态时加载':'停止控制器后可切换版本';
+ }
  const protection=s.protection;const protectionNode=$('wbc-protection');if(protectionNode){const states={disarmed:'未启动',starting:'等待 WBC 运行',monitoring:'监测中',latched:'异常已锁存',intentional_stop:'主动停止',estop:'急停优先'};protectionNode.textContent=protection?('WBC 保护：仅监测 · '+(states[protection.state]||protection.state)+' · '+(protection.output_monitoring==='sequence_verified'?'指令序号监测已接入':'指令超时监测未接入')+' · 自动执行未启用'+(protection.last_event?' · '+protection.last_event.reason:'')+(protection.adapter_error?' · '+protection.adapter_error:'')):'WBC 保护：运行端未提供监测状态，自动执行未启用';}
  const execution=s.protection_executor;if(execution?.configured&&protectionNode){const phases={0:'等待触发',1:'正在收身',2:'动作时序结束',3:'动作已中止'};protectionNode.textContent='WBC 保护：'+(!execution.fresh?'等待连接':execution.estopped?'已停止':execution.armed?'已布防':execution.watching?'监测中，等待控制输出':phases[execution.phase]||'未布防')+(execution.braking_joints?' · 超速关节减速中':'')+(execution.error&&execution.fresh?' · '+execution.error:'');}
  $('connection').textContent=(s.robot||'—')+' / '+(s.backend_label||'—')+' · '+(t.fresh&&t.valid?'状态反馈正常':'等待有效反馈');$('mode-state').textContent=(labels[s.state]||'连接未就绪')+(s.state==='active'?' · '+(s.mode_switch_pending?'切换中':s.input_mode==='pose'?'PICO Pose':'Planner'):'');
@@ -40,7 +47,14 @@
  $('workspace').hidden=s.state!=='active';$('waiting').hidden=s.state==='active';$('select-planner').disabled=commandBusy||s.state!=='active'||s.mode_switch_pending||s.input_mode==='planner';$('select-pose').disabled=commandBusy||!s.input_mode_switch_available||!s.pose_input_ready||!s.stationary||s.input_mode==='pose';$('pose-stop').disabled=s.state!=='active'||s.input_mode!=='pose';
  $('pico-state').textContent=s.pose_entry_transition?'2s 姿态过渡中，请保持姿态 / Blending to initial pose…':!s.pose_adapter_ready?'PICO 未启用。按安装说明配置可选接收器后使用。':s.pose_input_ready?'追踪数据就绪 · '+(s.stationary?'可切入 Pose':'先停止并等待站稳'):(s.pose_input_detail||'等待 PICO 全身数据');paintMessage();
  }
- async function command(action,extra={}){if(commandBusy&&action!=='estop')return;release();const revision=++commandRevision;commandBusy=true;render(state);setMessage('请求处理中…');try{const s=await post('/api/controller',{action,...extra});if(revision!==commandRevision)return;render(s);setMessage(action==='estop'?'已请求终止控制器':'请求已发送，请观察状态与现场机器人')}catch(e){if(revision===commandRevision)setMessage('操作未确认：'+e.message)}finally{if(revision===commandRevision){commandBusy=false;render(state)}}}
+ async function command(action,extra={}){if(commandBusy&&action!=='estop')return;release();const revision=++commandRevision;commandBusy=true;render(state);setMessage('请求处理中…');try{const s=await post('/api/controller',{action,...extra});if(revision!==commandRevision)return;render(s);if(action==='select_sonic_model'){
+ const model=s.sonic_model,selected=model?.options?.find(item=>item.id===model.selected);
+ if(model?.selected!==extra.model||!selected)throw Error('版本切换尚未确认');
+ const template='已切换到 {robot} 本体的 {version} 版本的 {wbc} WBC';
+ const message=(window.onboardMimicI18n?.t(template)||template).replace(/\{(robot|version|wbc)\}/g,(_,key)=>({robot:s.robot||s.robot_id||'—',version:selected.label,wbc:s.backend_label||s.backend||'—'}[key]));
+ window.alert(message);
+ }setMessage(action==='select_sonic_model'?'版本已切换，下次准备姿态时加载':action==='estop'?'已请求终止控制器':'请求已发送，请观察状态与现场机器人')}catch(e){if(revision===commandRevision)setMessage('操作未确认：'+e.message)}finally{if(revision===commandRevision){commandBusy=false;render(state)}}}
+ if($('sonic-model'))$('sonic-model').onchange=()=>command('select_sonic_model',{model:$('sonic-model').value});
  $('connect').onclick=()=>command('connect_services');$('prepare').onclick=()=>command('prepare_pose',{confirm_experimental_protection:!!state.protection_executor?.configured});$('start').onclick=()=>command('start_policy',{confirm_experimental_protection:!!state.protection_executor?.configured});$('estop').onclick=()=>command('estop');$('stop').onclick=$('pose-stop').onclick=()=>{release();send(true)};
  $('select-planner').onclick=()=>command('select_input_mode',{input_mode:'planner'});$('select-pose').onclick=()=>command('select_input_mode',{input_mode:'pose'});
  for(const name of ['planner','pose'])$(name+'-tab').onclick=()=>{release();tab=name;for(const n of ['planner','pose']){$(n+'-tab').setAttribute('aria-selected',String(n===name));$(n+'-panel').hidden=n!==name}};

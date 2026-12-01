@@ -8,14 +8,18 @@ DEPLOY = Path(__file__).resolve().parent/'deploy'
 RESOURCES = DEPLOY/'onboard'
 
 
-def controller_args(root, interface, robot=None):
+def controller_args(root, interface, robot=None, model='release'):
+    from .variants import variant, gain_profile
+    policy = variant(model)['directory']
     from onboardmimic.core.paths import ROOT
     # root is the backend resource directory, retained for diagnostic callers.
     deploy = Path(root).parent
     return [str(deploy/'target/release/g1_deploy_onnx_ref'), interface,
-        'policy/release/model_decoder.onnx', 'reference/example/',
-        '--obs-config','policy/release/observation_config.yaml',
-        '--encoder-file','policy/release/model_encoder.onnx',
+        policy+'/model_decoder.onnx', 'reference/example/',
+        '--obs-config',policy+'/observation_config.yaml',
+        '--encoder-file',policy+'/model_encoder.onnx',
+        '--joint-measured-speed-limit',str(variant(model)['speed_limit_rad_s']),
+        '--motor-gains-json',json.dumps(gain_profile(model), allow_nan=False, separators=(',', ':')),
         '--planner-file','planner/target_vel/V2/planner_orin_compatible.onnx',
         '--input-type','zmq_manager','--output-type','zmq','--hand-type','none',
         '--zmq-host','127.0.0.1','--zmq-port','16686','--zmq-out-port','16687',
@@ -31,6 +35,30 @@ class SonicBackend(S0Backend):
     capabilities = frozenset(('planner','pose'))
     supported_inputs = frozenset(('pico',))
 
+    def initialize_model_selection(self):
+        from .variants import load_selection
+        self.selected_model = load_selection()
+
+    @property
+    def joint_speed_limit_rad_s(self):
+        from .variants import variant
+        return variant(getattr(self, 'selected_model', 'release'))['speed_limit_rad_s']
+
+    def feedback_safe(self, robot, telemetry):
+        return robot.safe(telemetry, speed_limit_rad_s=self.joint_speed_limit_rad_s)
+
+    def model_status(self):
+        from .variants import describe
+        return describe(DEPLOY, getattr(self, 'selected_model', 'release'))
+
+    def select_model(self, value):
+        from .variants import variant, installed, save_selection
+        variant(value)
+        if not installed(DEPLOY, value):
+            raise ValueError('SONIC 模型尚未安装或验证')
+        save_selection(value)
+        self.selected_model = value
+
     def installer(self, robot):
         if robot.id not in self.compatible_robots:
             return super().installer(robot)
@@ -44,16 +72,17 @@ class SonicBackend(S0Backend):
         interface, hardware_env = robot.controller_environment()
         env = dict(os.environ, SONIC_SIM_GESTURES='0', HAND_TYPE='none', **hardware_env)
         env.pop('SONIC_LOWCMD_ZMQ_FALLBACK',None)
-        return LaunchSpec(controller_args(RESOURCES,interface,robot),DEPLOY,env)
+        model = getattr(self, 'selected_model', 'release')
+        return LaunchSpec(controller_args(RESOURCES,interface,robot,model),DEPLOY,env)
 
     def validate_runtime_assets(self):
         from .runtime_assets import validate_caches
-        return validate_caches(DEPLOY)
+        return validate_caches(DEPLOY, model=getattr(self, 'selected_model', 'release'))
 
     def checked_launch_spec(self, spec):
         import sys
         return LaunchSpec([sys.executable, str(Path(__file__).with_name('runtime_assets.py')),
-                           str(DEPLOY)] + spec.argv, spec.cwd, spec.env)
+                           str(DEPLOY), '--model', getattr(self, 'selected_model', 'release')] + spec.argv, spec.cwd, spec.env)
 
     def progress(self, text):
         return BackendProgress(preparing='[LowCmd TX] transport=' in text,

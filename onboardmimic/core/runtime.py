@@ -95,6 +95,8 @@ def run():
     parser.add_argument('--input', default='pico')
     args = parser.parse_args()
     robot, backend = select(args.robot,args.backend)
+    if hasattr(backend, 'initialize_model_selection'):
+        backend.initialize_model_selection()
     if args.pose_status:
         select_input(args.input)
         if args.input not in backend.supported_inputs:

@@ -14,6 +14,7 @@ class G1Adapter(RobotAdapter):
     id = 'unitree_g1'
     label = 'G1'
     joint_count = 29
+    joint_speed_limit_rad_s = 12.5
     state_topics = frozenset(('rt/lowstate', 'rt/secondary_imu'))
     state_port = 16660
     command_port = 16661

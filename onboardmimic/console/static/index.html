@@ -4,6 +4,8 @@
 <header><div class="brand"><a class="team-link" href="https://github.com/LambdaHumanoid" target="_blank" rel="noopener noreferrer" title="LambdaHumanoid · GitHub" aria-label="LambdaHumanoid · GitHub" translate="no"><span class="team-icon" aria-hidden="true"></span><span>LambdaHumanoid</span><span class="team-external" aria-hidden="true">↗</span></a><h1>OnboardMimic <span class="version-badge">v0.2.0</span></h1><p class="brand-line" translate="no">Bring great controllers onboard.</p></div><div class="platform" role="group" aria-label="本体与 WBC">
 <label class="platform-field" for="robot-select"><span>本体</span><select id="robot-select" disabled aria-describedby="platform-note"><option value="">—</option></select></label>
 <label class="platform-field" for="wbc-select"><span translate="no">WBC</span><select id="wbc-select" disabled aria-describedby="platform-note"><option value="">—</option></select></label>
+<label class="platform-field" for="sonic-model"><span>版本</span><select id="sonic-model" disabled aria-describedby="sonic-model-note"><option value="release">v1.0</option></select></label>
+<span id="sonic-model-note" class="sr-only" role="status">停止控制器后可切换版本</span>
 <button id="platform-apply" hidden disabled>切换配置</button>
 <span id="platform-status" class="sr-only" role="status">读取配置中…</span><span id="platform-note" class="sr-only">正在读取本体与控制器配置</span>
 </div><div class="header-actions"><div class="language-picker"><label for="language" translate="no">语言 / Language</label><select id="language" aria-label="Language / 语言"><option value="zh-CN">中文</option><option value="en">English</option></select></div><button id="estop" class="danger">急停控制器</button></div></header>

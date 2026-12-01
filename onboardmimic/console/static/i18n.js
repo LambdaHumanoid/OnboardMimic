@@ -1,6 +1,18 @@
 /* UI-only localization: never sends a control request or replaces controls. */
 (()=>{
  const messages={
+ "未安装或未验证": "Not installed or validated",
+ "版本": "Version",
+ "已切换到 {robot} 本体的 {version} 版本的 {wbc} WBC": "Switched to {wbc} WBC, version {version}, for the {robot} robot",
+ "版本切换尚未确认": "Version change has not been confirmed",
+ "等待版本状态": "Waiting for version status",
+ "停止控制器后可切换版本": "Stop the controller before switching versions",
+ "选择版本后，下次准备姿态时加载": "The selected version loads on the next pose preparation",
+ "版本已切换，下次准备姿态时加载": "Version selected; it will load on the next pose preparation",
+ "请先停止控制器再切换 SONIC 模型": "Stop the controller before switching SONIC models",
+ "SONIC 模型尚未安装或验证": "SONIC model is not installed or validated",
+ "未知 SONIC 模型": "Unknown SONIC model",
+
  "Lab 数采": "Lab data collection",
  "Lab · 数采": "Lab · Data collection",
  "数采独立运行；录制状态由下方 Lab 页面显示。": "Recording runs independently; see Lab below for its status.",

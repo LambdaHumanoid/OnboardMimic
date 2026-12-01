@@ -1,6 +1,6 @@
 // A server restart must not require a failed first motor command to refresh CSRF.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const nodes=new Map();function node(id){if(!nodes.has(id))nodes.set(id,{dataset:{},style:{},classList:{toggle(){}},setAttribute(){},addEventListener(){},append(){},querySelector:()=>node(Symbol()),textContent:''});return nodes.get(id)}
+const nodes=new Map();function node(id){if(!nodes.has(id))nodes.set(id,{dataset:{},style:{},classList:{toggle(){}},setAttribute(){},addEventListener(){},append(){},replaceChildren(){},querySelector:()=>node(Symbol()),textContent:''});return nodes.get(id)}
 let token='old',gets=0,posts=0,fail=false;
 const status={state:'stopped',epoch:'one',pids:[],capabilities:[],telemetry:{},prepare_available:true,protection_executor:{configured:true}};
 const ctx={console,Date,Math,crypto:{randomUUID:()=> 'test'},AbortSignal,setInterval(){},setTimeout(){},

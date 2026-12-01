@@ -85,7 +85,7 @@ class Replay:
         mode_pending=bool(g.mode_pending)
         ready=g.feedback_ready()
         telemetry=g.telemetry()
-        safe=g.robot.safe(telemetry)
+        safe=g.feedback_safe(telemetry)
         if mode_pending or not ready or not safe:
             now=g.clock()
             health=getattr(g.robot,'health',None)

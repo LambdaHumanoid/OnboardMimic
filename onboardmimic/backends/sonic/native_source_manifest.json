@@ -68,7 +68,7 @@
   "src/g1/g1_deploy_onnx_ref/src/g1_deploy_onnx_ref.cpp.20260822_heading_gain.bak": "3921bbc31ae25932364e81ca61e83124cbc25e33b88781e08eeb9cada4b355f3",
   "src/g1/g1_deploy_onnx_ref/src/state_logger.cpp": "9ae3444fe2666d1aaf2a68f87bb3ec0cbfd54dff93cea3bb8027caf03c047e70",
   "src/g1/g1_deploy_onnx_ref/src/file_sink.cpp": "093d74b4637a52e36d5f226c1791771a7f37e494aac9b767825f09fb8ea3040d",
-  "src/g1/g1_deploy_onnx_ref/src/g1_deploy_onnx_ref.cpp": "fe2a4b29a5fc0553a0262a09147892b7946e2b993a71aa67dd768f311b302281",
+  "src/g1/g1_deploy_onnx_ref/src/g1_deploy_onnx_ref.cpp": "a21895a34f4d4f446b7f0c3607180009574c757d685c82fae46a2f113ec9ca19",
   "src/g1/g1_deploy_onnx_ref/src/cnpy.cpp": "66ba14e7f40b4872ed34f673ff0eeb7d866fd77f69910edbbb18bf6a2f4a02f6",
   "src/g1/g1_deploy_onnx_ref/tests/zmq_pose_subscriber_test.cpp": "3e67fb4a04bb83ba860b40daba315b53cc0e2a35f9cc9b215145366581b5ecb7",
   "src/g1/g1_deploy_onnx_ref/tests/test_ros2.cpp": "dbe2c8bef1cee1f4f52486940a0bdab67abb3726ba02f6b36fd833d69bd433f4",
@@ -94,5 +94,6 @@
   "src/g1/g1_deploy_onnx_ref/include/pose_entry_blend.hpp": "31fa6e66d623bde72711d1446bc859d49590eb29cd9e4f31c984933ec4093395",
   "src/g1/g1_deploy_onnx_ref/include/native_consumption.hpp": "96f93160ee097ca9f21ce63b76b4451211776e2a797856fd26e71ec2c603ffdc",
   "src/g1/g1_deploy_onnx_ref/include/reference_replay.hpp": "da226d7785709c7d7d4e14f12b3da1c2af2fc4270dcd6062efe3dcbd5ed5d4d8",
-  "src/g1/g1_deploy_onnx_ref/include/command_handoff.hpp": "db0243eaba5760340ce8264e4ce7981e78dfea135ca9cf85b99aa2e214979d5e"
+  "src/g1/g1_deploy_onnx_ref/include/command_handoff.hpp": "db0243eaba5760340ce8264e4ce7981e78dfea135ca9cf85b99aa2e214979d5e",
+  "src/g1/g1_deploy_onnx_ref/include/motor_gain_profile.hpp": "ca870d39679c8c22117372427c3e6ed245c8fae70aca7b8616804a4ab3d59bfe"
 }
