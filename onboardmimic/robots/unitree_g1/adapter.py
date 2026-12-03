@@ -4,6 +4,7 @@ import logging
 from pathlib import Path
 from onboardmimic.core.contracts import RobotAdapter
 from .telemetry import feedback, safe
+from .stop_diagnostics import explain
 from .guard import physical_guard
 from .continuity.health import FeedbackHealth
 
@@ -20,6 +21,7 @@ class G1Adapter(RobotAdapter):
     command_port = 16661
     command_udp_port = 16663
     safe = staticmethod(safe)
+    explain_feedback_failure = staticmethod(explain)
     guard = staticmethod(physical_guard)
     telemetry = staticmethod(feedback)
 

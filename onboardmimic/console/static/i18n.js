@@ -1,6 +1,18 @@
 /* UI-only localization: never sends a control request or replaces controls. */
 (()=>{
  const messages={
+ "关节数据无效：": "Invalid joint data: ",
+ "IMU 四元数无效：": "Invalid IMU quaternion: ",
+ "更多异常见停机证据": "See stop evidence for additional faults",
+ "反馈缺失：": "Feedback missing: ",
+ "反馈过期：": "Feedback stale: ",
+ "关节故障：": "Joint fault: ",
+ "关节超速：": "Joint overspeed: ",
+ "阈值": "limit",
+ "反馈数据无效：关节数据或 IMU 四元数校验失败": "Invalid feedback: joint data or IMU quaternion validation failed",
+ "真实反馈安全检查失败": "Measured feedback safety check failed",
+ "已停止控制并请求保护接管": "Control stopped; protection takeover requested",
+
  "未安装或未验证": "Not installed or validated",
  "版本": "Version",
  "已切换到 {robot} 本体的 {version} 版本的 {wbc} WBC": "Switched to {wbc} WBC, version {version}, for the {robot} robot",

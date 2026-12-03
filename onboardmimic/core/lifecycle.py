@@ -29,6 +29,8 @@ class Lifecycle(Gateway):
         self._query_cache = None
         self.process = None
         self.failure = ''
+        self.stop_diagnostic = None
+        self.stop_incident_writer = None
         self.phase_deadline = 0.
         self.still_since = None
         self.start_pending = False
@@ -139,13 +141,48 @@ class Lifecycle(Gateway):
                 self.failure = '控制进程退出未确认：' + str(exc)
                 raise RuntimeError(self.failure) from exc
 
+    def halt_feedback_failure(self, telemetry, now):
+        from datetime import datetime, timezone
+        from .stop_diagnostics import json_safe
+        evidence = dict(id=secrets.token_hex(16), schema_version=1,
+            event='om_feedback_stop', timestamp=datetime.now(timezone.utc).isoformat(),
+            decision_monotonic_s=now, robot=self.robot.id, backend=self.backend.id,
+            model=getattr(self.backend, 'selected_model', None),
+            phase=self.phase, input_mode=self.input_mode, epoch=self.epoch,
+            process_pid=getattr(self.process, 'pid', None),
+            protection_session=self.protection.session,
+            speed_limit_rad_s=self.joint_speed_limit_rad_s)
+        message = '真实反馈安全检查失败；已停止控制并请求保护接管'
+        try:
+            evidence.update(deepcopy(dict(telemetry=telemetry, feedback=self.latest,
+                                          feedback_timing=self.feedback_timing)))
+            explain = getattr(self.robot, 'explain_feedback_failure', None)
+            if explain:
+                evidence.update(deepcopy(explain(self.latest, telemetry, now,
+                                                self.joint_speed_limit_rad_s)))
+                message = evidence['message']
+            evidence = json_safe(evidence)
+        except Exception as exc:
+            evidence['diagnostic_error'] = str(exc)
+            evidence = json_safe(evidence)
+        evidence['message'] = message
+        self.stop_diagnostic = dict(evidence=evidence, persistence={'state': 'memory_only'})
+        try:
+            self.halt(message)
+        finally:
+            if self.stop_incident_writer:
+                try:
+                    self.stop_diagnostic['persistence'] = self.stop_incident_writer.submit(evidence)
+                except Exception as exc:
+                    self.stop_diagnostic['persistence'] = dict(state='failed', error=str(exc))
+
     def tick(self):
         with self.lock:
             self.refresh_feedback()
             now = self.clock()
             if self.phase in ('stopped', 'error'):
                 return
-            t = self.telemetry()
+            t = self.robot.telemetry(self.latest, self.baseline, now)
             try:
                 self.protection.observe(self.alive(), bool(self.feedback_safe(t) and self.feedback_ready()))
             except Exception:
@@ -154,7 +191,7 @@ class Lifecycle(Gateway):
                 self.halt('机载控制进程已退出')
                 return
             if not self.feedback_safe(t):
-                self.halt('真实状态/IMU失效、关节故障或超速，已终止控制进程')
+                self.halt_feedback_failure(t, now)
                 return
             # Log progress is needed only during startup. Active feedback and
             # protection checks above still run on every control tick.
@@ -317,6 +354,7 @@ class Lifecycle(Gateway):
                     control_transferred=self.phase == 'active',
                     prepare_seconds=self.backend.prepare_seconds, reference_planner_handoff_seconds=self.backend.handoff_seconds,
                     workflow_error=self.failure,
+                    stop_diagnostic=deepcopy(self.stop_diagnostic),
                     stationary=self.stationary(t),
                     default_speed=self.lease.default_speed, max_speed=self.backend.max_speed,
                     control_owner=self.lease.owner,
@@ -511,6 +549,7 @@ class Lifecycle(Gateway):
                             raise ValueError('保护会话初始化期间反馈过期')
                     self.lease = PlannerLease(self.lease.default_speed, max_speed=self.backend.max_speed)
                     self.failure = ''
+                    self.stop_diagnostic = None
                     self.still_since = None
                     self.phase = 'loading'
                     self.phase_deadline = self.clock()+self.backend.prepare_timeout

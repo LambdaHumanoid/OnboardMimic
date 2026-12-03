@@ -152,6 +152,8 @@ def run():
                         physical=True, robot=robot, backend=backend)
     from .runtime_diagnostics import RuntimeDiagnostics
     gateway.runtime_diagnostics = RuntimeDiagnostics()
+    from .stop_diagnostics import StopIncidentWriter
+    gateway.stop_incident_writer = StopIncidentWriter(state/'logs/stop-incidents')
     gateway.allow_wbc_exit_tests = args.allow_wbc_exit_tests
     if args.experimental_protection_socket:
         from .protection.client import ProtectionClient
@@ -211,6 +213,7 @@ def run():
                 gateway.halt('机载运行端异常退出')
             else:gateway.halt()
         if getattr(gateway,'reference_replay',None):gateway.reference_replay.close()
+        gateway.stop_incident_writer.close()
         launch.close()
         if gateway.protection_executor:gateway.protection_executor.close()
         joined=join_thread(transport.thread, 4)
