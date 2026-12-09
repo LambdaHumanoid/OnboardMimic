@@ -14,11 +14,11 @@
 
 ## 下载与解压
 
-下载完整的 [OnboardMimic v0.2.0 安装包](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.0)。运行包、模型包和引擎包共同组成一次安装，需要一起解压。
+下载完整的 [OnboardMimic v0.2.1 安装包](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.1)。运行包、模型包和引擎包共同组成一次安装，需要一起解压。
 
-- `OnboardMimic-v0.2.0-runtime.tar.gz`：源码、操作脚本、ARM64 控制程序、ONNX Runtime / CycloneDDS 运行库与许可证。
-- `OnboardMimic-v0.2.0-models.tar.gz`：三个原始 ONNX、TensorRT 8.5 兼容 planner ONNX。
-- `OnboardMimic-v0.2.0-engines.tar.gz`：三个 FP32 TensorRT 引擎。
+- `OnboardMimic-v0.2.1-runtime.tar.gz`：源码、操作脚本、ARM64 控制程序、ONNX Runtime / CycloneDDS 运行库与许可证。
+- `OnboardMimic-v0.2.1-models.tar.gz`：v1.0、v1.1、Low Latency 的 encoder/decoder 模型、观测配置，以及原始和兼容版 planner ONNX。
+- `OnboardMimic-v0.2.1-engines.tar.gz`：v1.0 encoder/decoder 与共享 planner 的 FP32 TensorRT 引擎。
 - `prebuilt_manifest.json`：环境要求、来源、逐文件 SHA-256。
 - `SHA256SUMS`：下载文件校验值。
 
@@ -29,21 +29,21 @@
 ```bash
 mkdir onboardmimic-download
 cd onboardmimic-download
-gh release download v0.2.0 --repo LambdaHumanoid/OnboardMimic --pattern OnboardMimic-v0.2.0-runtime.tar.gz --pattern OnboardMimic-v0.2.0-models.tar.gz --pattern OnboardMimic-v0.2.0-engines.tar.gz --pattern prebuilt_manifest.json --pattern SHA256SUMS
+gh release download v0.2.1 --repo LambdaHumanoid/OnboardMimic --pattern OnboardMimic-v0.2.1-runtime.tar.gz --pattern OnboardMimic-v0.2.1-models.tar.gz --pattern OnboardMimic-v0.2.1-engines.tar.gz --pattern prebuilt_manifest.json --pattern SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
 ```
 
 在一个新目录中解压三个包，它们共同组成 `OnboardMimic/`。不要覆盖已有运行中的部署：
 
 ```bash
-tar -xzf OnboardMimic-v0.2.0-runtime.tar.gz
-tar -xzf OnboardMimic-v0.2.0-models.tar.gz
-tar -xzf OnboardMimic-v0.2.0-engines.tar.gz
+tar -xzf OnboardMimic-v0.2.1-runtime.tar.gz
+tar -xzf OnboardMimic-v0.2.1-models.tar.gz
+tar -xzf OnboardMimic-v0.2.1-engines.tar.gz
 cd OnboardMimic
 python3 scripts/setup.py
 ```
 
-预留至少 **6 GB 可用空间**用于解压后的文件、依赖和原生缓存；下载压缩包另占空间。安装不编译 C++、不重新生成 TensorRT 引擎，但仍需安装少量依赖、校验文件、做纯推理数值验证，并生成原生缓存文件。
+预留至少 **10 GB 可用空间**用于解压后的文件、依赖和原生缓存；下载压缩包另占空间。安装复用预编译控制器与桥接程序，在目标 Jetson 上分别构建和验证 v1.1、Low Latency 的 TensorRT 引擎，编译小型推理基准程序，并生成原生缓存。每个新版本至少执行 120 秒的推理耗时检查。
 
 向导询问访问方式（`lan` 支持电脑和手机直连；`local` 使用 SSH 隧道）及是否启用 PICO。它会配置通信、启用控制台/API 开机自启并立即打开空闲后台，最后打印实际访问地址。**连接服务、准备姿态和启动 SONIC 仍由你手动操作。**
 
@@ -62,7 +62,7 @@ python3 scripts/setup.py --yes --access lan --pico
 2. 检查逐文件哈希、CPU / GPU 型号、内存、L4T / CUDA / TensorRT 版本，使用动态加载器检查控制器、原生指令桥接和状态接收器的 ELF 依赖，不执行这些程序的入口。
 3. 创建独立 Python venv，自动安装兼容 Python 3.8 的 pip 25.0.1，再安装依赖；使用系统的 TensorRT 8.5.2 Python 包。
 4. 运行基础离线测试（无需 SciPy）、encoder/decoder 数值检查、planner 24 组数值检查。选择 PICO 后额外安装 SciPy 并运行 PICO 测试。
-5. 验证通过后，给三个原始引擎添加 SONIC 所需的缓存头；这一步是文件写入，不是重新编译引擎。
+5. 给三个随包引擎添加 SONIC 缓存头，再在目标 GPU 上分别构建和验证 v1.1、Low Latency。各版本通过数值和耗时检查后才可选择。
 
 6. 自动选取机器人直连网口，生成 DDS/ROS 配置和服务；只启动空闲 API、网页、Lab Collector/网页及所选的只接收 PICO 服务。PICO 头显仍需按[指南](CONTROL_EXTENSIONS_zh.md#pico-setup)连接和标定。
 

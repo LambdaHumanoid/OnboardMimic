@@ -4,7 +4,7 @@
 
 [English](SOURCE_BUILD.md) · 简体中文
 
-> 对于支持的 G1 / JP5 配置，优先使用 [v0.2.0 预编译包](PREBUILT_zh.md)。本指南用于修改或重新构建控制器和引擎。
+> 对于支持的 G1 / JP5 配置，优先使用 [v0.2.1 预编译包](PREBUILT_zh.md)。本指南用于修改或重新构建控制器和引擎。
 
 使用[部署指南](DEPLOYMENT_zh.md)中支持的 G1 / JetPack 5 平台。原生程序编译与模型构建顺序执行。安装和离线验证不会启动机器人控制。
 
@@ -66,7 +66,7 @@ TensorRT API 和 Foxy/Humble 依赖选择。
 
 两个平台从同一提交分别构建和验证。JP5（Ubuntu 20.04 / TensorRT 8.5 / Foxy）
 与 JP6（Ubuntu 22.04 / TensorRT 10 / Humble）不能混用原生运行包或 TensorRT
-引擎。v0.2.0 分别提供 JP5 与 JP6 运行包；JP6 文件名含 `-jp6`，
+引擎。v0.2.1 分别提供 JP5 与 JP6 运行包；JP6 文件名含 `-jp6`，
 TensorRT 引擎在目标 Jetson 上生成。[JP6 指南](JETPACK6.md)包含运行包和源码两种安装方式。公共源码修改需按目标平台重新构建、安装后才会在
 机器人上生效，合并代码不会自动更新服务。
 

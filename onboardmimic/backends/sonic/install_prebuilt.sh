@@ -15,9 +15,9 @@ set +u
 source "$ROS_SETUP"
 source "$UNITREE_ROS_SETUP"
 set -u
-/usr/bin/python3 scripts/install_tensorrt.py --profile jp5
+/usr/bin/python3 scripts/install_tensorrt.py --profile jp5 --development
 sudo apt-get update
-sudo apt-get install -y libzmq5 python3-venv
+sudo apt-get install -y libzmq5 python3-venv g++
 # Packaged libraries + platform CUDA are used for validation subprocesses.
 export LD_LIBRARY_PATH="$root/onboardmimic/backends/sonic/deploy/target/lib:/usr/local/cuda/targets/aarch64-linux/lib:/usr/local/cuda/lib64:/usr/local/cuda-11.4/targets/aarch64-linux/lib:${LD_LIBRARY_PATH:-}"
 /usr/bin/python3 scripts/check_prebuilt.py
@@ -40,6 +40,8 @@ mkdir -p logs
 "$root/.venv/bin/python" validate_engines.py > logs/prebuilt-policy-validation.log
 "$root/.venv/bin/python" validate_planner_engine.py engines/planner_fp32.engine planner_engine_validation.json --extended > logs/prebuilt-planner-validation.log
 "$root/.venv/bin/python" pack_native_cache.py > logs/prebuilt-cache.log
+cd "$root"
+"$root/.venv/bin/python" -m onboardmimic.backends.sonic.install_variants
 printf 'Prebuilt inference validation passed. No robot service or controller was started. / 预编译包推理验证通过；未启动机器人服务或控制器。\n'
 printf 'Next: configure ROS2 and follow docs/DEPLOYMENT.md for explicit commissioning. / 下一步：配置 ROS2，按照 docs/DEPLOYMENT_zh.md 手动完成首次部署与调试。\n'
 

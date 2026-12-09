@@ -8,7 +8,7 @@ COPY vendor/XRoboToolkit-PC-Service-headless_1.0.0.0_arm64.deb vendor/xrt-python
 RUN test "$(uname -m)" = aarch64 && python3 fetch_dependencies.py && mkdir -p /opt/xrt /opt/sdk-src && dpkg-deb -x /app/vendor/*.deb /opt/xrt && tar -xzf /app/vendor/xrt-python-8941e1d.tar.gz --strip-components=1 -C /opt/sdk-src && python3 patch_sdk.py /opt/sdk-src/bindings/py_bindings.cpp && python3 -m pip install --no-cache-dir /opt/sdk-src
 ENV LD_LIBRARY_PATH=/opt/xrt/opt/apps/roboticsservice:/opt/xrt/opt/apps/roboticsservice/lib:/opt/xrt/opt/apps/roboticsservice/SDK/arm64
 ENV QT_QPA_PLATFORM=offscreen
-RUN python3 -c 'import xrobotoolkit_sdk'
+RUN python3 -c 'import xrobotoolkit_sdk as sdk; assert all(callable(getattr(sdk, name, None)) for name in ("get_left_controller_timestamp_ns", "get_right_controller_timestamp_ns", "get_body_timestamp_ns"))'
 RUN ldd /opt/xrt/opt/apps/roboticsservice/RoboticsServiceProcess > /tmp/xrt-ldd.txt && cat /tmp/xrt-ldd.txt && ! grep 'not found' /tmp/xrt-ldd.txt
 COPY container_capture.sh /app/
 # Default never starts a receiver, controller or service.

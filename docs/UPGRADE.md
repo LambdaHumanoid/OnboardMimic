@@ -8,7 +8,7 @@ An **existing deployment** means an OnboardMimic installation directory and serv
 
 **Back up → Stop → Install in a new directory → Update paths → Migrate services → Open console.** Configuration and tokens are retained; posture preparation and SONIC startup remain manual.
 
-The package installation commands below target JP5. For JP6, use the [v0.2.0 JP6 installation path](JETPACK6.md) with `--upgrade` after completing the backup and stop steps; keep the old directory for rollback.
+The package installation commands below target JP5. For JP6, use the [v0.2.1 JP6 installation path](JETPACK6.md) with `--upgrade` after completing the backup and stop steps; keep the old directory for rollback.
 
 ## Choose the update path
 
@@ -88,7 +88,7 @@ To remove PICO from this deployment, after backup and stop run `sudo systemctl d
 
 ## 3. Install in a new directory
 
-For the supported G1 / JP5 configuration, download and extract the complete [v0.2.0 package set](PREBUILT.md) in the new directory, then install without changing services:
+For the supported G1 / JP5 configuration, download and extract the complete [v0.2.1 package set](PREBUILT.md) in the new directory, then install without changing services:
 
 ```bash
 python3 scripts/setup.py --yes --install-only --pico

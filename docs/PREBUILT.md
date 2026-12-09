@@ -14,11 +14,11 @@ The baseline above remains the hardware-tested configuration. The installer also
 
 ## Download and extract
 
-Download the complete [OnboardMimic v0.2.0 package set](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.0). The runtime, models and engines form one installation and must be extracted together.
+Download the complete [OnboardMimic v0.2.1 package set](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.1). The runtime, models and engines form one installation and must be extracted together.
 
-- `OnboardMimic-v0.2.0-runtime.tar.gz`: source, scripts, ARM64 controller, ONNX Runtime / CycloneDDS libraries and licenses.
-- `OnboardMimic-v0.2.0-models.tar.gz`: three original ONNX models and the TensorRT 8.5-compatible planner ONNX.
-- `OnboardMimic-v0.2.0-engines.tar.gz`: three FP32 TensorRT engines.
+- `OnboardMimic-v0.2.1-runtime.tar.gz`: source, scripts, ARM64 controller, ONNX Runtime / CycloneDDS libraries and licenses.
+- `OnboardMimic-v0.2.1-models.tar.gz`: encoder/decoder models for v1.0, v1.1 and Low Latency, their observation settings, and original/compatible planner ONNX models.
+- `OnboardMimic-v0.2.1-engines.tar.gz`: v1.0 encoder/decoder and shared planner FP32 TensorRT engines.
 - `prebuilt_manifest.json`: platform requirements, provenance and per-file SHA-256 hashes.
 - `SHA256SUMS`: checksums for the downloaded files.
 
@@ -29,21 +29,21 @@ Private repositories require read access. Authenticated GitHub CLI users can dow
 ```bash
 mkdir onboardmimic-download
 cd onboardmimic-download
-gh release download v0.2.0 --repo LambdaHumanoid/OnboardMimic --pattern OnboardMimic-v0.2.0-runtime.tar.gz --pattern OnboardMimic-v0.2.0-models.tar.gz --pattern OnboardMimic-v0.2.0-engines.tar.gz --pattern prebuilt_manifest.json --pattern SHA256SUMS
+gh release download v0.2.1 --repo LambdaHumanoid/OnboardMimic --pattern OnboardMimic-v0.2.1-runtime.tar.gz --pattern OnboardMimic-v0.2.1-models.tar.gz --pattern OnboardMimic-v0.2.1-engines.tar.gz --pattern prebuilt_manifest.json --pattern SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
 ```
 
 Extract all three archives in a new directory. Together they form `OnboardMimic/`. Do not overwrite a running deployment:
 
 ```bash
-tar -xzf OnboardMimic-v0.2.0-runtime.tar.gz
-tar -xzf OnboardMimic-v0.2.0-models.tar.gz
-tar -xzf OnboardMimic-v0.2.0-engines.tar.gz
+tar -xzf OnboardMimic-v0.2.1-runtime.tar.gz
+tar -xzf OnboardMimic-v0.2.1-models.tar.gz
+tar -xzf OnboardMimic-v0.2.1-engines.tar.gz
 cd OnboardMimic
 python3 scripts/setup.py
 ```
 
-Allow at least **6 GB of free space** for extracted files, dependencies and native caches, plus space for the downloaded archives. Installation does not compile C++ or rebuild TensorRT engines. It installs dependencies, checks files and inference outputs, and creates native cache files.
+Allow at least **10 GB of free space** for extracted files, dependencies and native caches, plus space for the downloaded archives. Installation reuses the prebuilt controller and bridge. It builds and validates separate v1.1 and Low Latency TensorRT engines on the target Jetson, compiles a small inference benchmark, and creates native caches. Each new variant runs at least 120 seconds of inference timing checks.
 
 The wizard asks for access mode (`lan` for direct desktop/phone access, `local` for an SSH tunnel) and whether to enable PICO. It configures communication, enables console/API startup at boot, starts the idle backend and prints the actual URLs. **Connect services, Prepare posture and Start SONIC remain manual operations.**
 
@@ -62,7 +62,7 @@ For a nonstandard workspace, add `--unitree-ros-setup /ACTUAL/PATH/install/setup
 2. Check file hashes, CPU/GPU, memory, L4T/CUDA/TensorRT versions and ELF dependencies of the controller, native command bridge and state receiver. The dynamic loader checks dependencies without executing those programs' entry points.
 3. Create an isolated Python venv, install Python 3.8-compatible pip 25.0.1 and dependencies, and use the system TensorRT 8.5.2 Python package.
 4. Run basic offline tests (no SciPy required), encoder/decoder numerical checks and 24 planner checks. PICO additionally installs SciPy and runs its tests.
-5. Add SONIC cache headers to the three validated engines. This writes files; it does not rebuild engines.
+5. Add SONIC cache headers to the three bundled engines, then build and qualify v1.1 and Low Latency independently on the target GPU. Each variant must pass numerical and timing checks before it becomes selectable.
 6. Select the robot's directly connected Ethernet interface, generate DDS/ROS configuration and services, and start only the idle API, console, Lab Collector/web services and optional receive-only PICO service. Follow the [PICO guide](CONTROL_EXTENSIONS.md#pico-setup) for headset connection and calibration.
 
 **These steps do not start the controller or bridge, release the original control mode, or send motor commands.** Keep other controllers and GPU-intensive tasks stopped during validation. After `Console ready / 控制台就绪`, open the printed URL and follow [manual startup](DEPLOYMENT.md#4-start-from-the-console). No further compilation or service-file editing is needed.

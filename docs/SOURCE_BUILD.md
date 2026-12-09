@@ -4,7 +4,7 @@
 
 English · [简体中文](SOURCE_BUILD_zh.md)
 
-> For the supported G1 / JP5 configuration, start with the [v0.2.0 prebuilt packages](PREBUILT.md). This guide is for modifying or rebuilding the controller and engines.
+> For the supported G1 / JP5 configuration, start with the [v0.2.1 prebuilt packages](PREBUILT.md). This guide is for modifying or rebuilding the controller and engines.
 
 Use the supported G1 / JetPack 5 platform described in the [deployment guide](DEPLOYMENT.md). Run native and model builds sequentially. Installation and offline validation do not start robot control.
 
@@ -76,7 +76,7 @@ both TensorRT API paths and Foxy/Humble dependency selection.
 Build and validate each platform separately from the same source commit.
 JP5 (Ubuntu 20.04 / TensorRT 8.5 / Foxy) and JP6 (Ubuntu 22.04 /
 TensorRT 10 / Humble) cannot share native runtime archives or TensorRT engines.
-v0.2.0 provides separate JP5 and JP6 runtime packages; JP6 filenames include
+v0.2.1 provides separate JP5 and JP6 runtime packages; JP6 filenames include
 `-jp6`, and its TensorRT engines are generated on the target Jetson.
 The [JP6 guide](JETPACK6.md) covers both runtime-package and source installation. A shared source change reaches installed robots
 only after rebuilding/reinstalling for their platform; merging does not update services.

@@ -12,6 +12,7 @@ import tempfile
 
 from onboardmimic.core.paths import ROOT
 from .release_profiles import release_platform, verify_engine_evidence
+from .install_variants import verified_sources
 
 def digest(path):
     h=hashlib.sha256()
@@ -56,6 +57,7 @@ def main():
     p.add_argument('--target-validation',type=Path,help='Target validation required when bundling JP6 engines')
     p.add_argument('--engine-dir',type=Path,help='Optional validated JP6 engines; otherwise generate engines on target')
     p.add_argument('--snapshot',type=Path,required=True,help='Audited SONIC model/engine snapshot directory')
+    p.add_argument('--variant-root',type=Path,required=True,help='Policy directory containing pinned sonic_v1_1 and low_latency source models')
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--patchelf',required=True)
     p.add_argument('--version',default='v'+(ROOT/'VERSION').read_text().strip())
@@ -70,6 +72,7 @@ def main():
     a.output.mkdir(parents=True,exist_ok=True)
     if any(a.output.iterdir()):raise SystemExit('Output directory must be empty')
     snap=a.snapshot.resolve()
+    variant_sources=verified_sources(a.variant_root)
     source_hashes=json.loads((ROOT/'onboardmimic/backends/sonic/native_source_manifest.json').read_text())
     build_report=json.loads(a.build_report.read_text())
     verify_startup_report(build_report)
@@ -128,6 +131,8 @@ def main():
         for item in model_spec['files'].values():
             copy(snap/'source'/item['destination'],'onboardmimic/backends/sonic/deploy/'+item['destination'],'models')
         copy(snap/'source/planner/target_vel/V2/planner_orin_compatible.onnx','onboardmimic/backends/sonic/deploy/planner/target_vel/V2/planner_orin_compatible.onnx','models')
+        for model,name,path in variant_sources:
+            copy(path,'onboardmimic/backends/sonic/deploy/policy/'+model+'/'+name,'models')
         copy(ROOT/'LICENSE','licenses/models/LICENSE','models')
         copy(a.build_report,'native_build_report.json','runtime')
         copy(a.bridge_report,'bridge_build_report.json','runtime')
@@ -143,6 +148,7 @@ def main():
                 if path.suffix in ('.token','.key','.pem') or any(x in path.parts for x in ('private','__pycache__')):raise SystemExit('Forbidden file: '+name)
                 inventory[name]={'sha256':digest(path),'size':path.stat().st_size,'asset_group':group}
         manifest={'profile':{'robot':'unitree_g1','backend':'sonic','layout':'onboardmimic'},'version':a.version,'source_commit':commit,'platform':target,'jetpack_profile':a.platform,'engine_policy':('bundled' if engines is not None else 'build_on_target'),
+                  'variant_engine_policy':'build_and_qualify_on_target',
                   'provenance':{'native_build':build_report.get('method','unspecified'),'build_timestamp_utc':build_report.get('built_at_utc'),'engine_snapshot':(('target Jetson validation' if engines is not None else 'generated on target; no bundled engines') if a.platform=='jp6' else '2026-10-19 onboard deployment (unchanged engines)'),'original_binary_sha256':digest(original),'packaged_binary_sha256':digest(binary),'binary_modification':'Recompiled current native sources; RUNPATH relocated with patchelf','qualification':'Fresh ARM64 build with audited models; engine provenance is recorded separately. Target-device inference and physical commissioning remain required; no robot execution during packaging.'},'files':inventory}
         (stage/'prebuilt_manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
         shutil.copyfile(stage/'prebuilt_manifest.json',a.output/'prebuilt_manifest.json')

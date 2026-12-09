@@ -16,13 +16,19 @@ SONIC is our first onboard controller. Run it on your G1’s own Jetson: keep th
 
 https://github.com/user-attachments/assets/6afc6f3e-d37e-4cd0-8d34-da85d1bc39bf
 
-[📚 Documentation / 文档](docs/README.md) · [🚀 Get started / 开始使用](#get-started) · [📦 Download v0.2.0 / 下载](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.0) · [🤝 Community / 社区](#community) · [🧪 Lab](#lab) · [🎮 Console / 控制台](#consoles) · [🧩 Architecture / 架构](docs/ARCHITECTURE.md)
+[📚 Documentation / 文档](docs/README.md) · [🚀 Get started / 开始使用](#get-started) · [📦 Download v0.2.1 / 下载](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.1) · [🤝 Community / 社区](#community) · [🧪 Lab](#lab) · [🎮 Console / 控制台](#consoles) · [🧩 Architecture / 架构](docs/ARCHITECTURE.md)
 
-OM and Lab share the root [`VERSION`](VERSION). Use the v0.2.0 package for your JetPack version and follow the [documentation index](docs/README.md).
+OM and Lab share the root [`VERSION`](VERSION). Use the v0.2.1 package for your JetPack version and follow the [documentation index](docs/README.md).
 
-> OM 与 Lab 统一使用根目录 `VERSION`。请按 JetPack 版本选择 v0.2.0 安装包，操作指南见[文档索引](docs/README.md)。
+> OM 与 Lab 统一使用根目录 `VERSION`。请按 JetPack 版本选择 v0.2.1 安装包，操作指南见[文档索引](docs/README.md)。
 
 ## 📰 News / 更新
+
+<a id="v021"></a>
+
+- **[v0.2.1](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.1) · More SONIC versions and controller input.** Adds SONIC v1.1 and Low Latency alongside v1.0, with isolated model settings. PICO controllers switch Planner/Pose modes and start or stop recording.
+
+> **v0.2.1 · SONIC 新版本与手柄模式。** 在 v1.0 基础上新增 SONIC v1.1、Low Latency，各版本独立管理模型配置。手柄切换 Planner/Pose 模式和录制启停。
 
 <a id="v020"></a>
 
@@ -94,9 +100,9 @@ Hardware / 硬件：**Unitree G1 · 29-DOF body / 29 自由度本体 · Jetson O
 > 2. 配置控制台访问及可选的 PICO 追踪；电脑、手机访问选择 LAN 模式。
 > 3. 打开控制台，手动执行 **连接服务 → 准备姿态 → 启动控制器**。安装或打开页面不会启动 SONIC。
 
-The [v0.2.0 packages](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.0) have separate JP5 and JP6 installation paths. JP6 runtime filenames include `-jp6`; its engines are generated on the target Jetson. See [validation scope](docs/VALIDATION.md) for platform details and the [source guide](docs/SOURCE_BUILD.md) for custom builds.
+The [v0.2.1 packages](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.1) have separate JP5 and JP6 installation paths. JP6 runtime filenames include `-jp6`; its engines are generated on the target Jetson. See [validation scope](docs/VALIDATION.md) for platform details and the [source guide](docs/SOURCE_BUILD.md) for custom builds.
 
-> [v0.2.0 安装包](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.0) 区分 JP5 与 JP6；JP6 文件名含 `-jp6`，引擎在目标 Jetson 上生成。平台详情见[验证范围](docs/VALIDATION.md)，定制构建见[源码指南](docs/SOURCE_BUILD_zh.md)。
+> [v0.2.1 安装包](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.1) 区分 JP5 与 JP6；JP6 文件名含 `-jp6`，引擎在目标 Jetson 上生成。平台详情见[验证范围](docs/VALIDATION.md)，定制构建见[源码指南](docs/SOURCE_BUILD_zh.md)。
 
 <a id="lab"></a>
 

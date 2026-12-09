@@ -2,13 +2,15 @@
 
 [中文](SONIC_MODELS.md)
 
-The console's SONIC model selector supports the original policy, v1.1 and Low Latency. The original remains the default. Selection is saved in `var/sonic-model.json` and restored on restart within the same installation. Selecting a model only saves configuration; the next Prepare pose request loads it. Selection never starts control automatically.
+The console's Version selector supports the original policy, v1.1 and Low Latency. The original remains the default. Selection is saved in `var/sonic-model.json` and restored on restart within the same installation. Selecting a model only saves configuration; the next Prepare pose request loads it. Selection never starts control automatically.
 
 The backend accepts changes only when the controller is stopped, no owned control process exists, and replay is idle. Changes are rejected during preparation, Planner, Pose, replay, and fault exit. Variants without installed, target-qualified inference assets are unavailable.
 
 Each variant has separate encoder, decoder, observation configuration and TensorRT caches. Startup verifies fingerprints and cache headers. Runtime continues to report the actual loaded `controller_spec`. Tokens recorded with different models are not interchangeable; replay still checks actual model identity. All variants use the existing ownership, feedback checks, protected output and fault protection.
 
 ## Independent variant deployment assets
+
+The v0.2.1 unified installer prepares all three versions. It builds and qualifies v1.1 and Low Latency separately on the target Jetson. For an existing stopped installation with baseline engines ready, run `.venv/bin/python -m onboardmimic.backends.sonic.install_variants` from the OM root. The following workflow is for manually preparing deployment assets.
 
 Official source: `sonic_v1_1/` and `low_latency/` in `nvidia/GEAR-SONIC`, pinned revision `6733128a3d8a523b1418b06bca3cdf61c8b0987f`. Model and configuration hashes are pinned in `onboardmimic/backends/sonic/model_artifacts.json`.
 

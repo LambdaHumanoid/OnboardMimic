@@ -2,13 +2,15 @@
 
 [English](SONIC_MODELS_en.md)
 
-网页顶部的「SONIC 模型」支持原版、v1.1 和 Low Latency。默认保持原版；选择保存在 `var/sonic-model.json`，同一安装目录重启后恢复。切换只保存配置，下次点击「准备姿态」才加载模型，不会自动启动控制。
+网页顶部的「版本」支持原版、v1.1 和 Low Latency。默认保持原版；选择保存在 `var/sonic-model.json`，同一安装目录重启后恢复。切换只保存配置，下次点击「准备姿态」才加载模型，不会自动启动控制。
 
 后端仅在控制器已停止、没有控制进程且回放空闲时接受切换。准备姿态、Planner、Pose、回放和故障退出期间均拒绝切换。未安装或未通过目标设备推理验证的版本不可选。
 
 每个版本独立保存 encoder、decoder、观测配置和 TensorRT 缓存。启动前检查文件指纹与缓存头；运行时继续报告实际加载模型的 `controller_spec`。不同模型录制的 token 不能混用，回放继续校验实际模型身份。所有版本共用现有控制权、反馈检查、受保护输出与异常保护。
 
 ## 独立版本部署资产
+
+v0.2.1 统一安装向导会准备三个版本，在目标 Jetson 上分别构建和验证 v1.1、Low Latency。已有安装完成基线引擎准备并停止控制后，也可在 OM 根目录运行 `.venv/bin/python -m onboardmimic.backends.sonic.install_variants`。下文为手动准备部署资产的流程。
 
 官方来源：`nvidia/GEAR-SONIC`，固定修订 `6733128a3d8a523b1418b06bca3cdf61c8b0987f` 的 `sonic_v1_1/` 与 `low_latency/`。模型文件及配置的哈希固定在 `onboardmimic/backends/sonic/model_artifacts.json`。
 

@@ -8,7 +8,7 @@
 
 升级顺序：**备份 → 停止 → 新目录安装 → 更新配置路径 → 迁移服务 → 打开页面**。配置和 token 沿用，准备姿态和启动 SONIC 仍需手动触发。
 
-下文安装包命令适用于 JP5。JP6 完成备份与停止步骤后，按 [v0.2.0 JP6 安装路径](JETPACK6.md)添加 `--upgrade` 更新，保留旧目录用于回退。
+下文安装包命令适用于 JP5。JP6 完成备份与停止步骤后，按 [v0.2.1 JP6 安装路径](JETPACK6.md)添加 `--upgrade` 更新，保留旧目录用于回退。
 
 ## 选择更新方式
 
@@ -84,7 +84,7 @@ sudo systemctl stop onboardmimic-pico-receiver.service
 
 ## 3. 在新目录安装
 
-对于支持的 G1 / JP5 配置，在新目录下载并解压完整的 [v0.2.0 安装包](PREBUILT_zh.md)，再执行下方安装命令，不更改服务。
+对于支持的 G1 / JP5 配置，在新目录下载并解压完整的 [v0.2.1 安装包](PREBUILT_zh.md)，再执行下方安装命令，不更改服务。
 
 ```bash
 python3 scripts/setup.py --yes --install-only --pico

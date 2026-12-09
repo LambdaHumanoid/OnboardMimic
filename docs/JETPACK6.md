@@ -3,9 +3,9 @@
 JP5 and JP6 share the `main` branch; platform dependencies and builds are selected separately.
 JP5 与 JP6 共用 `main` 分支，分别选择平台依赖与构建环境。
 
-The v0.2.0 JP6 package has completed ARM64 compilation, linking, startup-probe and library checks. Target inference runs during installation; follow [target-device acceptance](VALIDATION.md#target-device-acceptance--目标机验收) for commissioning.
+The v0.2.1 JP6 package has completed ARM64 compilation, linking, startup-probe and library checks. Target inference runs during installation; follow [target-device acceptance](VALIDATION.md#target-device-acceptance--目标机验收) for commissioning.
 
-v0.2.0 JP6 包已完成 ARM64 编译、链接、启动探针与动态库检查。安装时执行目标机推理检查，现场调试按[目标机验收流程](VALIDATION.md#target-device-acceptance--目标机验收)进行。
+v0.2.1 JP6 包已完成 ARM64 编译、链接、启动探针与动态库检查。安装时执行目标机推理检查，现场调试按[目标机验收流程](VALIDATION.md#target-device-acceptance--目标机验收)进行。
 
 ## Install / 安装
 
@@ -18,12 +18,12 @@ CUDA 12.6 and TensorRT 10.3. It generates TensorRT engines on the target Jetson 
 
 ### Runtime package / 运行包
 
-Download the two archives and checksum file from [v0.2.0](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.0).
-从 [v0.2.0](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.0) 下载两个压缩包及校验文件：
+Download the two archives and checksum file from [v0.2.1](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.1).
+从 [v0.2.1](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.1) 下载两个压缩包及校验文件：
 
-- [JP6 runtime / 运行包](https://github.com/LambdaHumanoid/OnboardMimic/releases/download/v0.2.0/OnboardMimic-v0.2.0-jp6-runtime.tar.gz)
-- [JP6 models / 模型包](https://github.com/LambdaHumanoid/OnboardMimic/releases/download/v0.2.0/OnboardMimic-v0.2.0-jp6-models.tar.gz)
-- [SHA256SUMS / 校验值](https://github.com/LambdaHumanoid/OnboardMimic/releases/download/v0.2.0/SHA256SUMS)
+- [JP6 runtime / 运行包](https://github.com/LambdaHumanoid/OnboardMimic/releases/download/v0.2.1/OnboardMimic-v0.2.1-jp6-runtime.tar.gz)
+- [JP6 models / 模型包](https://github.com/LambdaHumanoid/OnboardMimic/releases/download/v0.2.1/OnboardMimic-v0.2.1-jp6-models.tar.gz)
+- [SHA256SUMS / 校验值](https://github.com/LambdaHumanoid/OnboardMimic/releases/download/v0.2.1/SHA256SUMS)
 
 Verify checksums before extracting the two JP6 archives listed above.
 核对校验值后解压上方两个 JP6 压缩包。
@@ -31,8 +31,8 @@ Verify checksums before extracting the two JP6 archives listed above.
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS
 mkdir OnboardMimic-jp6-release
-tar -xzf OnboardMimic-v0.2.0-jp6-runtime.tar.gz -C OnboardMimic-jp6-release
-tar -xzf OnboardMimic-v0.2.0-jp6-models.tar.gz -C OnboardMimic-jp6-release
+tar -xzf OnboardMimic-v0.2.1-jp6-runtime.tar.gz -C OnboardMimic-jp6-release
+tar -xzf OnboardMimic-v0.2.1-jp6-models.tar.gz -C OnboardMimic-jp6-release
 cd OnboardMimic-jp6-release/OnboardMimic
 bash install_scripts/install_jp6.sh --check
 bash install_scripts/install_jp6.sh
@@ -46,7 +46,7 @@ builds engines locally, verifies inference, and installs OM and Lab together. La
 ### Source installation / 源码安装
 
 ```bash
-git clone --branch v0.2.0 https://github.com/LambdaHumanoid/OnboardMimic.git OnboardMimic-jp6
+git clone --branch v0.2.1 https://github.com/LambdaHumanoid/OnboardMimic.git OnboardMimic-jp6
 cd OnboardMimic-jp6
 bash install_scripts/install_jp6.sh --check
 bash install_scripts/install_jp6.sh
@@ -82,11 +82,11 @@ label. Missing TensorRT10 libraries, system Python bindings and build tools are 
 
 JP6 v0.1.1 real-robot validation passed on **Unitree G1 with Jetson Orin NX 16 GB,
 Ubuntu 22.04, JetPack 6 / L4T 36.4.7 and CUDA 12.6**.
-The recorded platform fields are listed in [validation scope](VALIDATION.md); the v0.2.0 binary profile uses TensorRT 10.3.
+The recorded platform fields are listed in [validation scope](VALIDATION.md); the v0.2.1 binary profile uses TensorRT 10.3.
 
 JP6 v0.1.1 真机验收已在以下配置上通过：**Unitree G1、Jetson Orin NX 16 GB、
 Ubuntu 22.04、JetPack 6 / L4T 36.4.7、CUDA 12.6**。
-该次记录的平台字段见[验证范围](VALIDATION.md)；v0.2.0 预编译包使用 TensorRT 10.3。
+该次记录的平台字段见[验证范围](VALIDATION.md)；v0.2.1 预编译包使用 TensorRT 10.3。
 
 The installer requires TensorRT 10. If it is missing, the installer obtains it
 from the matching Jetson repository and builds engines on the device. An existing

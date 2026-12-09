@@ -6,13 +6,13 @@ English · [简体中文](DEPLOYMENT_zh.md)
 
 Target: G1 29-DOF body, Orin NX 16 GB, JetPack 5 / L4T 35.3.1, CUDA 11.4 and TensorRT 8.5.2. Unless stated otherwise, run commands as the robot's regular user from the `OnboardMimic` root.
 
-For JP6, use the separate [v0.2.0 JP6 runtime package or source installer](JETPACK6.md). The dependency paths and commands below are for JP5.
+For JP6, use the separate [v0.2.1 JP6 runtime package or source installer](JETPACK6.md). The dependency paths and commands below are for JP5.
 
 ## 1. Install
 
-For the supported G1 / JP5 configuration, use the v0.2.0 prebuilt packages:
+For the supported G1 / JP5 configuration, use the v0.2.1 prebuilt packages:
 
-- **Prebuilt (recommended):** download the complete [v0.2.0 package set](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.0). Its `python3 scripts/setup.py` wizard completes steps 2 and 3 and installs independent Lab recording/replay services by default; use `--no-lab` for OM only. See the [package guide](PREBUILT.md) for the required file set.
+- **Prebuilt (recommended):** download the complete [v0.2.1 package set](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.1). Its `python3 scripts/setup.py` wizard completes steps 2 and 3 and installs independent Lab recording/replay services by default; use `--no-lab` for OM only. See the [package guide](PREBUILT.md) for the required file set.
 - **Source:** follow the [source build guide](SOURCE_BUILD.md), including dependencies, models, compilation, engines and tests, then continue to step 2. Run native and model builds sequentially.
 
 Installation installs `python3-venv` and updates pip inside the venv; network and sudo access are required. It does not upgrade JetPack or start motion control. Missing ROS2 dependencies are repaired with `bash install_scripts/install_ros_dependencies.sh`. Steps 2 and 3 are for source builds or manual configuration.

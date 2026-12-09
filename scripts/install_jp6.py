@@ -39,6 +39,8 @@ def install_steps(workspace, pico, upgrade, prebuilt=None, lab=True, access='lan
                            '"$2" validate_planner_engine.py engines/planner_fp32.engine planner_engine_validation.json --extended; '
                            'exec "$2" pack_native_cache.py',
                            'pack-cache', ROOT/'onboardmimic/backends/sonic/deploy/onboard', python], env))
+    if prebuilt is not None and prebuilt.get('engine_policy') != 'build_on_target':
+        steps.append(([python, '-m', 'onboardmimic.backends.sonic.install_variants'], env))
     if pico:
         steps.append(([python, '-m', 'pip', 'install', '-r', ROOT/'onboardmimic/backends/sonic/pico/requirements.txt'], env))
         if not shutil.which('docker'):

@@ -31,3 +31,5 @@ cp planner_engine_validation_strict.json planner_engine_validation.json
 "$python" validate_engines.py > logs/policy-validation.log
 "$python" pack_native_cache.py > logs/cache-pack.log
 "$python" validate_safety_source.py
+
+(cd "$root" && "$python" -m onboardmimic.backends.sonic.install_variants)
