@@ -1,4 +1,5 @@
 """Robot-local console. Boot and GET are read-only; setup requires an explicit POST."""
+from .controller_input import controller_input
 from .assets import select as select_assets, pin as pin_assets, status as asset_status
 import argparse
 import os
@@ -150,6 +151,7 @@ def make_server(console, host='127.0.0.1', port=0):
                 if route=='/api/deployment-assets':return self.reply(asset_status())
                 if route=='/api/session':return self.reply({'token':console.token})
                 if route=='/api/console-config':return self.reply({'schema_version':1,'lab_embed':console.lab_embed})
+                if route=='/api/controller-input':return self.reply(controller_input(console.lab_embed))
                 if route=='/api/platform':return self.reply(console.platform())
                 if route == '/api/controller':return self.reply(console.status())
                 if route in ('/api/pico/skeleton','/api/input/skeleton'):return self.reply(console.pico_skeleton())
@@ -157,7 +159,7 @@ def make_server(console, host='127.0.0.1', port=0):
                     preview=console.tracking.preview_script()
                     return self.reply(preview.read_bytes() if preview else b'',kind='text/javascript; charset=utf-8')
                 paths={'/':'index.html','/real':'index.html','/remote':'mobile.html','/real/remote':'mobile.html','/mobile.css':'mobile.css',
-                       '/lab-embed.js':'lab-embed.js','/i18n.js':'i18n.js','/app.js':'app.js','/platform.js':'platform.js','/style.css':'style.css'}
+                       '/controller-input.js':'controller-input.js','/lab-embed.js':'lab-embed.js','/i18n.js':'i18n.js','/app.js':'app.js','/platform.js':'platform.js','/style.css':'style.css'}
                 if route not in paths:return self.reply({'error':'Not found'},404)
                 assets,asset_version=select_assets(console.static,'onboardmimic/console/static',self.path)
                 path=assets/paths[route];data=path.read_text()
@@ -174,7 +176,7 @@ def make_server(console, host='127.0.0.1', port=0):
                     elapsed_ms=round((time.monotonic()-began)*1000, 3)), ensure_ascii=False))
                 return self.reply({'error': str(message)}, code)
             try:
-                if self.path not in ('/api/controller','/api/control','/api/protection-test'):return self.reply({'error':'Not found'},404)
+                if self.path not in ('/api/controller','/api/control','/api/protection-test','/api/controller-input'):return self.reply({'error':'Not found'},404)
                 origin=self.headers.get('Origin')
                 if origin and urlsplit(origin).netloc!=self.headers.get('Host'):return rejected('跨站控制已拒绝',403)
                 if not secrets.compare_digest(self.headers.get('X-Control-Token',''),console.token):return rejected('请刷新控制页',403)
@@ -183,6 +185,9 @@ def make_server(console, host='127.0.0.1', port=0):
                 x=json.loads(self.rfile.read(size))
                 if not isinstance(x,dict):raise ValueError('无效请求')
                 action = str(x.get('action',''))[:64]
+                if self.path == '/api/controller-input':
+                    if set(x) != {'enabled'} or type(x['enabled']) is not bool:raise ValueError('invalid input mode')
+                    return self.reply(controller_input(console.lab_embed, x['enabled']))
                 if self.path == '/api/protection-test':
                     from onboardmimic.core.protection.probe import run_probe
                     if set(x)!={'case'} or not isinstance(x['case'],str):raise ValueError('无效注入参数')

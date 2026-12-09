@@ -150,7 +150,7 @@ cp -n onboardmimic/inputs/pico/devices.example.json onboardmimic/inputs/pico/dev
 nano onboardmimic/inputs/pico/devices.json
 # Download and verify pinned dependencies, then build the image:
 bash onboardmimic/inputs/pico/prepare_container.sh
-docker image inspect onboardmimic-pico-receiver:20261020 --format '{{.Architecture}}'
+docker image inspect onboardmimic-pico-receiver:controllers-20261208 --format '{{.Architecture}}'
 ```
 
 Expect `arm64`. Build on the ARM64 robot with network access; on x86, the script only downloads dependencies. Enter your own tracker serials; `cp -n` preserves existing configuration. Use the Body-data status to confirm readiness.

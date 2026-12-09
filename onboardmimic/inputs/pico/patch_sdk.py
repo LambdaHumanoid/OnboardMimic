@@ -11,7 +11,7 @@ def patch(source):
     # Recognize an existing patch by its invariant description, including older branding.
     description = marker.split(': ', 1)[1]
     source = re.sub(r'^// [^\n]+: ' + re.escape(description) + r'$', lambda _: marker, source, flags=re.MULTILINE)
-    if marker in source:return patch_body_clock(source)
+    if marker in source:return patch_controller_clock(patch_body_clock(source))
     replacements={
         'bool BodyDataAvailable = false;':'int64_t HeadTimeStampNs = 0;\nbool BodyDataAvailable = false;',
         'HeadsetPose = stringToPoseArray(headset["pose"].get<std::string>());':'HeadsetPose = stringToPoseArray(headset["pose"].get<std::string>());\n                        HeadTimeStampNs = value.value("timeStampNs", int64_t{0});',
@@ -25,7 +25,7 @@ def patch(source):
     for old,new in replacements.items():
         if source.count(old)!=1:raise ValueError('SDK source changed: '+old)
         source=source.replace(old,new)
-    return patch_body_clock(marker+'\n'+source.replace('(3 trackers,','(up to 16 trackers,'))
+    return patch_controller_clock(patch_body_clock(marker+'\n'+source.replace('(3 trackers,','(up to 16 trackers,')))
 
 def patch_body_clock(source):
     marker='// OnboardMimic: body clock from complete body packet, never unrelated head updates.'
@@ -60,6 +60,27 @@ def patch_body_clock(source):
                             BodyDataAvailable = stamp > 0;'''
     if source.count(old)!=1:raise ValueError('SDK body availability layout changed')
     return marker+'\n'+source.replace(old,new)
+
+def patch_controller_clock(source):
+    marker = '// OpenLambda: independent complete controller packet clocks.'
+    if marker in source:return source
+    for side in ('Left', 'Right'):
+        lower = side.lower()
+        old = 'std::array<double, 7> '+side+'ControllerPose;'
+        new = old+'\nint64_t '+side+'ControllerTimeStampNs = 0;'
+        if source.count(old)!=1:raise ValueError('SDK controller declaration changed')
+        source=source.replace(old,new)
+        old = side+'ControllerPose = stringToPoseArray('
+        source=source.replace(old, side+'ControllerTimeStampNs = 0;\n                        '+old, 1)
+        old = side+'SecondaryButton = '+lower+'["secondaryButton"].get<bool>();'
+        new = old+'\n                        '+side+'ControllerTimeStampNs = value.value("timeStampNs", int64_t{0});'
+        if source.count(old)!=1:raise ValueError('SDK controller packet changed')
+        source=source.replace(old,new)
+        getter = 'int64_t get'+side+'ControllerTimeStampNs() { std::lock_guard<std::mutex> lock('+lower+'Mutex); return '+side+'ControllerTimeStampNs; }\n'
+        source=source.replace('void init() {',getter+'\nvoid init() {',1)
+        binding = '    XRT_FUNCTION("get_'+lower+'_controller_timestamp_ns", get'+side+'ControllerTimeStampNs, "int", "Complete controller packet timestamp."),\n'
+        source=source.replace('    XRT_FUNCTION("get_time_stamp_ns",',binding+'    XRT_FUNCTION("get_time_stamp_ns",',1)
+    return marker+'\n'+source
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('source',type=Path);a=p.parse_args()

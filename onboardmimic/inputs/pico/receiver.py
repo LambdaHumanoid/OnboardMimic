@@ -7,6 +7,9 @@ import math
 import os
 from pathlib import Path
 import time
+import uuid
+
+RECEIVER_SESSION = uuid.uuid4().hex
 
 ROLES=('left_wrist','right_wrist','waist','left_ankle','right_ankle')
 
@@ -48,7 +51,7 @@ class Monitor:
         if len(set(assigned))!=len(assigned):raise ValueError('one serial cannot fill two roles')
         self.max_age=float(config.get('max_age_ms',250))/1000
         if not .02<=self.max_age<=1:raise ValueError('invalid freshness threshold')
-        self.streams={name:Stream() for name in ('head','body','motion')}
+        self.streams={name:Stream() for name in ('head','body','motion','left_controller','right_controller')}
     def ingest(self,sample,now):
         for name,stream in self.streams.items():
             try:
@@ -58,6 +61,12 @@ class Monitor:
                 elif name=='body':
                     if len(x['poses'])!=24:raise ValueError('expected 24 body joints')
                     payload=[pose(p) for p in x['poses']]
+                elif name.endswith('_controller'):
+                    trigger=x['trigger'];primary=x['primary']
+                    if type(trigger) not in (int,float) or not math.isfinite(trigger) or not 0<=trigger<=1:
+                        raise ValueError('invalid controller trigger')
+                    if type(primary) is not bool:raise ValueError('invalid controller button')
+                    payload=dict(trigger=float(trigger),primary=primary)
                 else:
                     serials=x['serials'];poses=x['poses']
                     if len(serials)!=len(poses) or not 1<=len(serials)<=16:raise ValueError('invalid tracker count')
@@ -95,6 +104,12 @@ class SDKReader:
             'head':(s.get_head_timestamp_ns,lambda:dict(pose=s.get_headset_pose())),
             'body':(s.get_body_timestamp_ns,lambda:dict(poses=s.get_body_joints_pose()) if s.is_body_data_available() else {}),
             'motion':(s.get_motion_timestamp_ns,lambda:dict(serials=s.get_motion_tracker_serial_numbers(),poses=s.get_motion_tracker_pose()))}
+        for side in ('left','right'):
+            # Older SDKs keep body/bare-hand operation but report controllers unavailable.
+            clock=getattr(s,'get_'+side+'_controller_timestamp_ns',lambda:0)
+            getters[side+'_controller']=(clock,lambda side=side:dict(
+                trigger=getattr(s,'get_'+side+'_trigger')(),
+                primary=getattr(s,'get_X_button' if side=='left' else 'get_A_button')()))
         for name,(stamp,getter) in getters.items():
             try:sample[name]=self.coherent(stamp,getter)
             except Exception:sample[name]=None
@@ -102,7 +117,7 @@ class SDKReader:
 
 def write_status(path,value):
     path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
-    value=dict(value,updated_at_unix=time.time())
+    value=dict(value,updated_at_unix=time.time(),updated_monotonic_ns=time.monotonic_ns(),receiver_session=RECEIVER_SESSION)
     temp=path.with_suffix(path.suffix+'.tmp');temp.write_text(json.dumps(value,ensure_ascii=False,allow_nan=False)+'\n');os.replace(temp,path)
 
 def main():

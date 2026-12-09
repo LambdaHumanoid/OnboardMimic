@@ -2,6 +2,24 @@
 
 [English](collection_en.md) · 简体中文
 
+## 手柄与裸手模式
+
+在 OM 的 **PICO Pose** 页选择 **手柄模式 / 裸手模式**。手柄模式下，X 切换 Pose / Planner 无需创建任务或录制。裸手模式关闭手柄快捷键，全身追踪保持不变。
+
+手柄模式下，A 默认使用 Lab 当前选择或填写的任务与采集人员，修改后自动同步到后台，无需额外绑定。新任务在首次开始采集时创建。X 不依赖任务、相机或录制就绪状态。
+
+- 右手柄 **A**：开始数采；再次按下结束，并由 Collector 自动校验、保存和排队处理。保留现有 LeRobot v2.1 的 state32/action64 与视频，不设固定录制时长上限。
+- 左手柄 **X**：通过 OM 鉴权接口请求 Pose / Planner 切换，复用控制权、站稳、追踪新鲜度与保护检查。先在 OM 启动 SONIC；X 不执行准备姿态或启动控制器。
+- 使用现有 Tracker 全身追踪路径。扳机不控制灵巧手，也不新增手部录制字段。
+- 开启、断流重连或时间戳回退后，先松开 A/X，再按下。长按与重复数据包不会重复执行；左右手柄分别检查新鲜度。
+- 按键由独立 Collector 处理，关掉网页仍有效。Collector 重启后开关默认关闭；不自动恢复录制。录制失败保留记录和证据，页面继续提供保存/丢弃操作。
+
+安装向导在 `collection.json` 写入 `pico_status_file`，指向本机 PICO 接收器的 `runs/live/status.json`。独立安装可显式配置该路径，不依赖 OM Python 包。旧配置不包含此项时，页面显示“未配置手柄接收”。
+
+部署需同步更新接收器代码并使用 `prepare_container.sh` 构建 `onboardmimic-pico-receiver:controllers-20261208` 镜像，获得独立的左右手柄时间戳 getter；仅替换 Python 接收文件不够。旧 SDK 继续支持身体追踪，但手柄输入保持不可用，不用头部时钟伪造新鲜度。服务切换沿用 OM 的停止与急停确认检查。
+
+## 配置与录制
+
 OML 独立安装、运行；不导入 OM Python 包，不扫描 OM 安装目录。
 真机通过 `sonic-native-v2` 接收 OM 发布的实际消费遥测和 controller_spec。
 `reference-v1` 保留用于软件 WBC 协议联调；缺失或未知的 capture_adapter 明确报错。

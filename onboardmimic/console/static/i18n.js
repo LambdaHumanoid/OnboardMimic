@@ -71,7 +71,7 @@
  "② 启动控制器": "② Start controller",
  "准备姿态会驱动关节，请保持可靠支撑。准备与启动分别执行；急停会终止控制器，不保证机器人保持站立。": "Preparing posture moves the joints. Keep the robot securely supported. Prepare and start are separate steps. E-stop terminates the controller; the robot may fall.",
  "正在读取机器人状态": "Reading robot status",
- "完成准备并启动控制器后，即可使用 Planner 或 PICO Pose。": "Prepare the robot and start controller to use Planner or PICO Pose.",
+ "完成准备并启动控制器后，即可使用 Planner 或 Pose。": "Prepare the robot and start controller to use Planner or Pose.",
  "控制方式": "Control mode",
  "行走与转向": "Walking & turning",
  "按住移动，松开停止。WASD / 方向键行走，Q / E 转向。": "Hold to move, release to stop. WASD / arrow keys to walk; Q / E to turn.",
@@ -86,9 +86,9 @@
  "左转 Q": "Turn left Q",
  "右转 E": "Turn right E",
  "空格 / Esc 停止运动，控制器保持运行。PICO 接管时 Planner 输入不可用。": "Space / Esc stops motion while the controller keeps running. Planner inputs are disabled during PICO control.",
- "PICO 全身遥操": "PICO full-body teleoperation",
+ "Pose": "PICO full-body teleoperation",
  "PICO 为可选功能，未安装也能使用 Planner。": "PICO is optional. Planner works without it.",
- "进入 PICO Pose": "Enter PICO Pose",
+ "进入 Pose": "Enter Pose",
  "进入前先停止并站稳，让操作者姿态与机器人对齐。断流会请求返回 Planner；重连不会自动接管。": "Stop and stand steadily before entering. Align the operator’s posture with the robot. A lost stream requests a return to Planner; reconnecting does not resume control automatically.",
  "停止遥操 · 返回 Planner": "Stop teleoperation · Return to Planner",
  "加载控制器": "Loading controller",
@@ -152,9 +152,10 @@
  "无法取消连接流程：": "Unable to cancel connection: ",
  "请先连接控制服务": "Connect the control services first",
  "未知操作": "Unknown operation",
- "当前选择 PICO Pose，网页的 Planner 指令已禁用": "PICO Pose is selected; web Planner commands are disabled",
+ "当前选择 Pose，网页的 Planner 指令已禁用": "Pose is selected; web Planner commands are disabled",
  "不支持的 Planner 参数": "Unsupported Planner parameter"
 };
+ Object.assign(messages,{'裸手':'Bare hands','手柄':'Controllers','操作方式':'Input device','裸手模式':'Bare-hand mode','手柄模式':'Controller mode','手柄模式：X 切换 Pose / Planner，无需数采；A 开始或结束数采。裸手模式关闭手柄快捷键，全身追踪保持不变。':'Controller mode: X switches Pose / Planner without recording; A starts or finishes recording. Bare-hand mode disables controller shortcuts; full-body tracking is unchanged.'});
  const keys=Object.keys(messages).sort((a,b)=>b.length-a.length);
  let language;try{language=localStorage.getItem('onboardmimic-language')}catch{}
  if(!['zh-CN','en'].includes(language))language=navigator.language.toLowerCase().startsWith('zh')?'zh-CN':'en';

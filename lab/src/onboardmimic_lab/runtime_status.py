@@ -1,5 +1,6 @@
-"""Read-only adapter for the public OnboardMimic controller status API."""
+"""OM HTTP status adapter with explicit, signed Pose/Planner shortcut requests."""
 import json
+import secrets
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -16,6 +17,32 @@ class RuntimeStatus:
         if path.stat().st_mode & 0o077: raise ValueError('gateway token file must be private')
         self.token = path.read_text().strip()
         if len(self.token) < 32: raise ValueError('invalid gateway token')
+        self.client = 'oml-controller-'+secrets.token_hex(12)
+        self.seq = 0
+
+    def call(self, path, payload=None):
+        from urllib.error import HTTPError
+        request = Request(self.url+path, data=None if payload is None else json.dumps(payload).encode(),
+                          headers={'Authorization':'Bearer '+self.token, 'Content-Type':'application/json'})
+        try:
+            with urlopen(request, timeout=1) as response:
+                return json.load(response)
+        except HTTPError as exc:
+            try: reason = json.loads(exc.read(8192)).get('error', str(exc))
+            except ValueError: reason = str(exc)
+            raise ValueError(reason) from None
+
+    def controller(self):
+        return self.call('/api/controller')
+
+    def select_mode(self, mode):
+        if mode not in ('planner', 'pose'):
+            raise ValueError('invalid input mode')
+        ticket = self.call('/api/controller/ticket')
+        self.seq += 1
+        # Never retry a motion POST after a lost response.
+        return self.call('/api/controller', dict(action='select_'+mode, client=self.client,
+                         seq=self.seq, epoch=ticket['epoch'], ticket=ticket['ticket']))
 
     def __call__(self):
         request = Request(self.url+'/api/controller', headers={'Authorization':'Bearer '+self.token})

@@ -1,4 +1,4 @@
-"""Collector-owned episode lifecycle; read-only subscribers, no motion commands."""
+"""Collector-owned recording lifecycle and explicitly enabled PICO shortcuts."""
 import fcntl
 import json
 import shutil
@@ -70,6 +70,10 @@ class Collector:
 
         from .export_jobs import ExportJobs
         self.exports = ExportJobs(self.root, lambda: self.state in ("arming", "recording", "stopping"), exporter)
+        from .controller_input import ControllerInput
+        self.controllers = ControllerInput(self, config.get('pico_status_file'), runtime_status)
+        if config.get('pico_status_file'):
+            self.controllers.start()
 
     def status(self):
         with self.lock:
@@ -80,6 +84,7 @@ class Collector:
                     m = json.loads((d/"manifest.json").read_text())
                     pending.append(dict(id=d.name, status=m["status"], task=m.get("task", ""), episode_index=numbers.get(d.name,{}).get('index')))
             return dict(enabled=True, capture_adapter=self.adapter.id, state=self.state, error=self.error, episode_id=self.episode_id,
+                        controllers=self.controllers.status(),
                         discontinuities=self.incidents.snapshot() if self.incidents else dict(count=0,recent=[]),
                         counts=dict(self.counts), pending=pending, exports=self.exports.status(), tasks=self.tasks.list(), task_id=self.task_id,
                         episode_index=numbers.get(self.episode_id,{}).get('index'),
@@ -89,7 +94,13 @@ class Collector:
     def command(self, request):
         action = request.get("action")
         with self.lock:
-            if action == "start":
+            if action == 'controller_input':
+                self.controllers.configure(request)
+            elif action == 'controller_draft':
+                self.controllers.configure_draft(request)
+            elif action == 'controller_target':
+                self.controllers.configure_target(request)
+            elif action == "start":
                 if self.state not in ("idle", "saved", "discarded") or self.status()["pending"]:
                     raise ValueError("save/discard the pending episode before starting another")
                 person = request.get('collector_name', '')
@@ -100,6 +111,7 @@ class Collector:
                     raise ValueError("at least 2 GiB free disk space is required")
                 task = self.tasks.resolve(request)
                 self.task_id = task['id']
+                self.controllers.target = dict(task_id=self.task_id, collector_name=person.strip())
                 write_json(self.root/'selected-task.json', dict(task_id=self.task_id))
                 self.episode_id = uuid.uuid4().hex
                 episode_index = reserve_episode(self.root, self.task_id, self.episode_id)
@@ -208,6 +220,7 @@ class Collector:
                 self.state, self.error = "review", str(exc)
 
     def close(self):
+        self.controllers.close()
         self.stop_event.set()
         if self.thread:
             self.thread.join(timeout=130)

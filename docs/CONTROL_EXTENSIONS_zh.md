@@ -152,7 +152,7 @@ cp -n onboardmimic/inputs/pico/devices.example.json onboardmimic/inputs/pico/dev
 nano onboardmimic/inputs/pico/devices.json
 # 一条命令下载、校验固定版本依赖并构建镜像：
 bash onboardmimic/inputs/pico/prepare_container.sh
-docker image inspect onboardmimic-pico-receiver:20261020 --format '{{.Architecture}}'
+docker image inspect onboardmimic-pico-receiver:controllers-20261208 --format '{{.Architecture}}'
 ```
 
 最后应显示 `arm64`。构建须在机器人 ARM64 上完成，需要网络；x86 电脑上脚本只下载依赖，不会生成 ARM64 镜像。角色序列号填写自己的追踪器，不随仓库发布；`cp -n` 保留已有设备配置。通过 Body 数据状态确认就绪。

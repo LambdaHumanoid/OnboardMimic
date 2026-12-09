@@ -83,6 +83,8 @@
  function translate(raw){
    raw=String(raw||'');if(!raw)return '';
    if(/^OM HTTP \d+: /.test(raw))return translate(raw.replace(/^OM HTTP \d+: /,''));
+   if(/^[AX]: /.test(raw))return raw.slice(0,3)+translate(raw.slice(3));
+   if(raw.includes(' / ')&&/[\u3400-\u9fff]/.test(raw.split(' / ')[0]))return choose(raw.split(' / ',2));
    if(raw.startsWith('runtime_admission_lost: '))return translate(raw.slice('runtime_admission_lost: '.length));
    if(raw.includes('start_pose_transition_timeout'))return choose(errors.start_pose_transition_timeout);
    if(errors[raw])return choose(errors[raw]);
@@ -159,7 +161,8 @@
    $('collection-counts').textContent=`${s.elapsed_s||0}s · reference ${c['controller.jsonl']||c['sonic.jsonl']||0} · video ${c['camera.jsonl']||0} · pose ${c['pico.jsonl']||0}`;
    $('collection-id').textContent=s.episode_index==null?'—':'episode'+s.episode_index;
    const idle=['idle','saved','discarded'].includes(s.state);
-   if(taskSelection===null){taskSelection=s.task_id||'';taskFields();}
+   if(taskSelection===null){taskSelection=s.controllers?.target?.task_id||s.task_id||'';taskFields();const draft=s.controllers?.target;if(draft){$('task-collector').value=draft.collector_name||'';if(!taskSelection){$('task-name').value=draft.task_name||'';$('episode-task').value=draft.task_description||'';}}}
+   if(!idle && s.task_id && taskSelection!==s.task_id){taskSelection=s.task_id;taskFields();}
    const taskOptions=[['',t('新任务','New task')],...(s.tasks||[]).map(x=>[x.id,`${x.name||t('未命名任务','Untitled task')} · ${x.id.slice(-8)}`])];
    const picker=$('collection-task'),key=JSON.stringify(taskOptions);
    if(picker.dataset.options!==key){picker.replaceChildren();for(const [value,label] of taskOptions){const o=document.createElement('option');o.value=value;o.textContent=label;picker.append(o);}picker.dataset.options=key;}
@@ -198,6 +201,9 @@
    $('episode-start').setAttribute('aria-describedby','episode-start-reason');
    $('episode-task').disabled=busy||!idle||!!taskSelection;
    $('task-name').disabled=busy||!idle||!!taskSelection;
+   $('controller-target-status').hidden=!s.controllers?.enabled;
+   const bound=(s.tasks||[]).find(row=>row.id===s.controllers?.task_id);
+   $('controller-target-status').textContent=draftError|| (bound?t('手柄 A 当前任务：','Controller A task: ')+(bound.name||t('未命名','Untitled'))+' · '+(s.controllers.collector_name||t('人员未填写','No collector')):t('手柄 A 将采集当前填写的新任务；X 切换模式。','A records the new task entered here; X switches modes.'));
    $('episode-stop').disabled=busy||!['arming','recording'].includes(s.state);
    $('episode-save').disabled=busy||s.state!=='review';
    $('episode-discard').disabled=busy||!['review','failed'].includes(s.state);
@@ -237,19 +243,38 @@
    try{
      {const r=await fetch('/api/session',{cache:'no-store',signal:AbortSignal.timeout(1500)});if(!r.ok)throw Error(t('会话不可用','Session unavailable'));token=(await r.json()).token;}
      const r=await fetch('/api/collection',{method:'POST',headers:{'Content-Type':'application/json','X-Control-Token':token},body:JSON.stringify({action,...extra}),signal:AbortSignal.timeout(15000)});
-     const s=await r.json();if(!r.ok){if(r.status===403)token='';throw Error(s.error||t('请求失败','Request failed'));}if(['start','select'].includes(action)&&s.task_id){taskSelection=s.task_id;latest=s;taskFields();}render(s);
+     const s=await r.json();if(!r.ok){if(r.status===403)token='';throw Error(s.error||t('请求失败','Request failed'));}if(['start','select','controller_target'].includes(action)&&s.task_id){taskSelection=s.task_id;latest=s;taskFields();}render(s);
    }catch(e){requestError=e.message;window.labLanguage.showError($('collection-error'),requestError);}finally{busy=false;busyAction='';if(latest)render(latest);}
  }
+ const taskDraft=()=>({... (taskSelection?{task_id:taskSelection}:{task_name:$('task-name').value,task_description:$('episode-task').value}),collector_name:$('task-collector').value});
+ let draftSent='',draftSending=false,draftTimer=null,draftError='';
+ function queueDraft(){clearTimeout(draftTimer);draftTimer=setTimeout(()=>{draftTimer=null;syncDraft();},250);}
+ async function syncDraft(){
+   if(draftSending||busy||!latest?.controllers?.enabled||!['idle','saved','discarded'].includes(latest.state))return;
+   const draft=taskDraft(),key=JSON.stringify(draft);if(key===draftSent)return;
+   draftSending=true;
+   try{
+     const session=await fetch('/api/session',{cache:'no-store',signal:AbortSignal.timeout(1500)});if(!session.ok)throw Error(t('会话不可用','Session unavailable'));
+     const auth=(await session.json()).token;
+     const r=await fetch('/api/collection',{method:'POST',headers:{'Content-Type':'application/json','X-Control-Token':auth},body:JSON.stringify({action:'controller_draft',...draft}),signal:AbortSignal.timeout(3000)});
+     const result=await r.json();if(!r.ok)throw Error(result.error||t('任务同步失败','Task sync failed'));
+     draftSent=key;draftError='';
+   }catch(e){draftError=t('手柄采集任务尚未同步：','Controller recording task not synchronized: ')+e.message;}
+   finally{draftSending=false;if(latest)render(latest);if(JSON.stringify(taskDraft())!==key)queueDraft();}
+ }
+ for(const id of ['task-name','episode-task','task-collector'])$(id).addEventListener('input',queueDraft);
  document.addEventListener('lab-language-change',()=>{if(latest)render(latest)});
- $('collection-task').onchange=()=>{taskSelection=$('collection-task').value;taskFields();if(latest)render(latest);};
- $('task-new').onclick=()=>{taskSelection='';taskFields();if(latest)render(latest);$('task-name').focus();};
+ $('collection-task').onchange=()=>{taskSelection=$('collection-task').value;taskFields();queueDraft();if(latest)render(latest);};
+ $('task-new').onclick=()=>{taskSelection='';taskFields();queueDraft();if(latest)render(latest);$('task-name').focus();};
  $('episode-start').onclick=()=>command('start',{...(taskSelection?{task_id:taskSelection}:{task_name:$('task-name').value,task_description:$('episode-task').value}),collector_name:$('task-collector').value});
+
  $('episode-stop').onclick=()=>command('stop');$('episode-save').onclick=()=>command('save');
  $('episode-discard').onclick=()=>command('discard');
  async function poll(){
    const current=generation;
    try{const [r,rt]=await Promise.all([fetch('/api/collection',{cache:'no-store',signal:AbortSignal.timeout(3000)}),fetch('/api/runtime',{cache:'no-store',signal:AbortSignal.timeout(2500)}).catch(()=>null)]);const nextRuntime=rt?.ok?await rt.json():null;if(!r.ok)throw Error(t('数采状态不可用','Collection status unavailable'));const next=await r.json();if(!busy&&current===generation){runtime=nextRuntime;pollError='';if(errorScope!==scope(next))requestError='';render(next);}}
    catch(e){if(!busy&&current===generation){pollError=e.message;window.labLanguage.showError($('collection-error'),pollError);for(const id of ['collection-camera-state','collection-robot-state','collection-record-ready']){$(id).textContent=t('状态连接中断，无法确认数据源','Status connection lost; sources cannot be verified');$(id).dataset.ready='false';}for(const id of ['episode-start','episode-stop','episode-save','episode-discard'])$(id).disabled=true;}}
+   if(!draftTimer && latest?.controllers?.enabled)syncDraft();
    setTimeout(poll,500);
  }poll();
  window.labCollectionUIReady = true;

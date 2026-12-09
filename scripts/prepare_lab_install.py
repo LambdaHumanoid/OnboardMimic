@@ -52,6 +52,7 @@ def bundle(root, home, origin, pico=False, access='lan'):
     connection = dict(gateway='http://127.0.0.1:18921', token_file=str(config/'http.token'))
     result['config/real-replay.json'] = json.dumps(connection, indent=2)+'\n'
     capture = dict(connection, capture_adapter='sonic-native-v2', root=str(data), same_host=True,
+                   pico_status_file=str(root/'onboardmimic/inputs/pico/runs/live/status.json'),
                    controller_spec_file=str(spec), telemetry_endpoint='tcp://127.0.0.1:16691', camera_port=18554)
     result['config/collection.json'] = json.dumps(capture, indent=2)+'\n'
     result['install-dependencies.sh'] = '#!/bin/bash\nset -euo pipefail\nsudo apt-get update\nsudo apt-get install -y python3-venv ffmpeg\n/usr/bin/python3 -m venv '+shlex.quote(str(root/'.lab-venv'))+'\n'+shlex.quote(str(root/'.lab-venv/bin/python'))+' -m pip install --upgrade pip==25.0.1\n'+shlex.quote(str(root/'.lab-venv/bin/python'))+' -m pip install '+shlex.quote(str(root)+'[capture]')+'\n'

@@ -2,6 +2,25 @@
 
 English · [简体中文](collection.md)
 
+## Controller and bare-hand modes
+
+Select **Controller mode / Bare-hand mode** in OM's **PICO Pose** panel. X switches Pose / Planner without creating a task or recording. Bare-hand mode disables controller shortcuts; full-body tracking is unchanged.
+
+In controller mode, A uses the task and collector currently selected or entered in Lab. Changes synchronize to the background service automatically; no separate binding is required. A new task is created when recording first starts. X does not depend on a task, camera or recording readiness.
+
+- Right **A** starts recording; press again to finish. The Collector validates, saves and queues processing automatically. Existing LeRobot v2.1 state32/action64 and video storage remain, without a fixed recording-duration cap.
+- Left **X** requests Pose / Planner through OM's authenticated API, preserving ownership, standing, fresh-tracking and protection checks. Start SONIC in OM first; X does not prepare or start a controller.
+- Body motion uses the existing tracker path. Triggers do not control hands or add hand recording fields.
+- Release A/X after enabling, reconnecting or a timestamp regression before pressing. Held buttons and repeated packets do not repeat actions; each controller has independent freshness checks.
+- The independent Collector handles buttons even when the web page is closed. Its switch defaults off after a Collector restart; recordings do not resume automatically. Failed recordings and evidence remain available for review through the existing save/discard controls.
+
+The installer adds `pico_status_file` to `collection.json`, pointing at the local PICO receiver's `runs/live/status.json`. Independent installations can configure this path explicitly without importing OM. Older configurations show “Controller receiver not configured” until this setting is added.
+
+Deploy the receiver code together with the `onboardmimic-pico-receiver:controllers-20261208` image built by `prepare_container.sh` to provide independent left/right controller timestamp getters. Replacing receiver Python alone is insufficient. Older SDKs retain body tracking but expose no controller inputs; head timestamps are never substituted. Service changes retain OM's stopped-control and confirmed-estop deployment checks.
+
+## Configuration and recording
+
+
 Lab installs and runs independently. It neither imports the OM Python package nor scans OM installation directories. Physical recording uses `sonic-native-v2` to receive actual-consumption telemetry and controller_spec published by OM. `reference-v1` remains for software WBC contract integration. Missing or unknown capture_adapter values produce explicit errors.
 
 ```bash

@@ -1,6 +1,14 @@
 OnboardMimic Lab is bundled with OnboardMimic and shares its release version.
 Source components retain their original licenses and attribution.
 
+controller_input.py adapts controller button edges and recording shortcuts from
+the local openlambda_robot integration, revision b23a593a34db33823394523ff917e4bb848532b5,
+openlambda/data_collection/robot/src/lambda_robot_data/controller_input.py and
+pico_hands.py. OM's PICO receiver and patch_sdk.py adapt its independent controller
+packet clocks. These are local integration sources, not a published OpenLambda release.
+OML changes: collector-owned lifetime, body-only recording, no fixed duration cap,
+native signed OM mode requests, and no hand actuator ownership.
+
 The Lab collection panel assets in src/onboardmimic_lab/static/ are adapted from
 the OnboardMimic v0.1.2 development collection panel (Apache-2.0). The motion
 console and controller assets are supplied by the containing OM installation.

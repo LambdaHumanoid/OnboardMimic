@@ -17,7 +17,7 @@ def capture_adapter(config):
 def validate_capture_config(value, base=None):
     capture_adapter(value)
     config = dict(value); base = Path(base or Path.cwd())
-    for key in ('root', 'token_file', 'controller_spec_file'):
+    for key in ('root', 'token_file', 'controller_spec_file', 'pico_status_file'):
         if key in config:
             config[key] = str((base/Path(config[key]).expanduser()).resolve())
     if 'root' not in config: raise ValueError('dataset root is required')
