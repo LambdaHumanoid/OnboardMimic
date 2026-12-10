@@ -12,11 +12,14 @@ python3 scripts/build_prebuilt_release.py \
   --snapshot /PATH/TO/AUDITED_MODEL_ENGINE_SNAPSHOT \
   --native-binary /PATH/TO/NEW/g1_deploy_onnx_ref \
   --build-report /PATH/TO/native_build_report.json \
+  --planner-validation /PATH/TO/planner_validation.json \
   --bridge-build /PATH/TO/ARM64_BRIDGE_BINARIES \
   --bridge-report /PATH/TO/bridge_build_report.json \
   --patchelf /PATH/TO/patchelf \
   --version "v$(cat VERSION)" --output /PATH/TO/EMPTY/OUTPUT
 ```
+
+在开发快照的 `deploy/onboard/` 目录运行 `validate_planner.py`，生成原始与兼容 Planner 的 24 组数值对照报告。`--planner-validation` 将报告与两个模型的哈希绑定。安装包仅包含兼容 Planner，目标机引擎验证以它为参考。
 
 `native_build_report.json` 记录 `architecture: aarch64`、`binary_sha256`、`native_source_hashes`（须匹配 `onboardmimic/backends/sonic/native_source_manifest.json`）、`method`、`built_at_utc`，以及链接的 Unitree SDK/DDS 和 ONNX Runtime 库的 `runtime_library_sha256`。还应记录编译器、sysroot 版本及相关验证细节。打包器拒绝源码/哈希不一致或非 AArch64 的二进制。构建报告说明工具链、输入和构建检查，目标机验证结果另行记录并与报告关联。
 

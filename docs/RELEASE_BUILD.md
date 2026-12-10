@@ -15,11 +15,14 @@ python3 scripts/build_prebuilt_release.py \
   --snapshot /PATH/TO/AUDITED_MODEL_ENGINE_SNAPSHOT \
   --native-binary /PATH/TO/NEW/g1_deploy_onnx_ref \
   --build-report /PATH/TO/native_build_report.json \
+  --planner-validation /PATH/TO/planner_validation.json \
   --bridge-build /PATH/TO/ARM64_BRIDGE_BINARIES \
   --bridge-report /PATH/TO/bridge_build_report.json \
   --patchelf /PATH/TO/patchelf \
   --version "v$(cat VERSION)" --output /PATH/TO/EMPTY/OUTPUT
 ```
+
+Run `deploy/onboard/validate_planner.py` in the development snapshot to generate the 24-case original-to-compatible Planner report. `--planner-validation` binds that report to both model hashes. Installation packages include only the compatible Planner; target engine validation compares against it.
 
 `native_build_report.json` records `architecture: aarch64`, `binary_sha256`,
 `native_source_hashes` (matching `onboardmimic/backends/sonic/native_source_manifest.json`), `method`, and
