@@ -15,6 +15,19 @@ from onboardmimic.backends.sonic.source_validation import check_timing
 from onboardmimic.backends.sonic.variants import model_artifacts
 
 
+def check_native_timing(native):
+    """Validate the production stream contract and unchanged cycle budgets."""
+    if native.get('priority_streams') is not True or native.get('cuda_stream_flags') != 'nonblocking':
+        raise ValueError('Benchmark must match production stream configuration')
+    timing = dict(duration_s=native['duration_s'],motor_output=native['motor_output'],
+                  planner_present=True, errors=[], results={
+        'encoder_decoder':dict(completion_from_deadline=native['policy']['completion']),
+        'planner':dict(completion_from_deadline=native['planner']['completion'])})
+    if timing.get('duration_s', 0) < 120 or timing.get('motor_output') is not False:
+        raise ValueError('Require at least 120 seconds of model-only target timing')
+    check_timing(timing)
+
+
 def qualify(folder, variant_id="sonic_v1_1"):
     recipe = model_artifacts(variant_id)
     hashes_official = recipe["sha256"]
@@ -33,15 +46,7 @@ def qualify(folder, variant_id="sonic_v1_1"):
         if row.get('engine_sha256') != digest_file(folder/'engines'/(row['model']+'_fp32.engine')):
             raise ValueError('Numerical evidence does not match engine')
     native = json.loads((folder/'native-benchmark.json').read_text())
-    if native.get('priority_streams') is not False or native.get('cuda_stream_flags') != 'default':
-        raise ValueError('Benchmark must match production stream configuration')
-    timing = dict(duration_s=native['duration_s'],motor_output=native['motor_output'],
-                  planner_present=True, errors=[], results={
-        'encoder_decoder':dict(completion_from_deadline=native['policy']['completion']),
-        'planner':dict(completion_from_deadline=native['planner']['completion'])})
-    if timing.get('duration_s', 0) < 120 or timing.get('motor_output') is not False:
-        raise ValueError('Require at least 120 seconds of model-only target timing')
-    check_timing(timing)
+    check_native_timing(native)
     gpu = gpu_name()
     hashes = dict(hashes_official)
     for kind, prefix in [('encoder','encoder_'),('decoder','policy_')]:

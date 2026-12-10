@@ -3,6 +3,7 @@
 #include <NvInferVersion.h>
 #include <cstdint>
 #include <cuda_runtime_api.h>
+#include "../src/g1/g1_deploy_onnx_ref/include/onboard_cuda_stream.hpp"
 #include <nlohmann/json.hpp>
 #include <fstream>
 #include <iostream>
@@ -21,12 +22,12 @@ struct Model {
  nvinfer1::IRuntime* runtime; nvinfer1::ICudaEngine* engine; nvinfer1::IExecutionContext* context;
  cudaStream_t stream;cudaGraph_t graph;cudaGraphExec_t executable=nullptr;
  std::vector<void*> device,host;std::vector<size_t> sizes;
- Model(const std::string& path,int priority=0){
+ Model(const std::string& path,bool policy){
   std::ifstream f(path,std::ios::binary);if(!f)throw std::runtime_error(path);
   std::vector<char> data((std::istreambuf_iterator<char>(f)),{});
   runtime=nvinfer1::createInferRuntime(logger);engine=runtime->deserializeCudaEngine(data.data(),data.size());
   if(!engine)throw std::runtime_error("deserialize");context=engine->createExecutionContext();
-  ck(cudaStreamCreateWithPriority(&stream,cudaStreamDefault,priority));
+  ck(CreateOnboardCudaStream(&stream,policy));
   for(int i=0;i<engine->getNbIOTensors();++i){
    auto dtype=engine->getTensorDataType(engine->getIOTensorName(i));
    size_t element=4;
@@ -72,9 +73,10 @@ struct Model {
 };
 J stats(std::vector<double> x,double budget){std::sort(x.begin(),x.end());double sum=0;int over=0;for(auto t:x){sum+=t;if(t>budget)++over;}return {{"n",x.size()},{"mean_ms",sum/x.size()},{"p99_ms",x[std::min(x.size()-1,size_t(x.size()*.99))]},{"max_ms",x.back()},{"over_budget",over},{"budget_ms",budget}};}
 int main(int argc,char**argv){try{
- int seconds=argc>1?std::stoi(argv[1]):60;bool priority=argc>2&&std::string(argv[2])=="priority";
- if(seconds<1||seconds>3600)return 2;ck(cudaSetDevice(0));int low,high;ck(cudaDeviceGetStreamPriorityRange(&low,&high));
- Model enc("engines/encoder_fp32.engine",priority?high:0),dec("engines/decoder_fp32.engine",priority?high:0),plan("engines/planner_fp32.engine",priority?low:0);
+ if(argc>2)throw std::runtime_error("usage: native_benchmark [seconds]");
+ int seconds=argc>1?std::stoi(argv[1]):60;
+ if(seconds<1||seconds>3600)return 2;ck(cudaSetDevice(0));
+ Model enc("engines/encoder_fp32.engine",true),dec("engines/decoder_fp32.engine",true),plan("engines/planner_fp32.engine",false);
  int token=-1;for(int i=0;i<enc.engine->getNbIOTensors();++i)if(!enc.input(i))token=i;
  if(token<0||enc.sizes[token]!=64*4)throw std::runtime_error("token shape");
  auto policy=[&]{enc.run();memcpy(dec.ptr("obs_dict"),enc.host[token],64*4);dec.run();};
@@ -85,5 +87,5 @@ int main(int argc,char**argv){try{
   out={{"work",stats(w,ms)},{"completion",stats(c,ms)},{"late_cycles",late}};
  }catch(...){error=std::current_exception();}};
  std::thread p([&]{worker(20,policy,pr,pe);}),l([&]{worker(100,[&]{plan.run();},pl,le);});p.join();l.join();if(pe)std::rethrow_exception(pe);if(le)std::rethrow_exception(le);
- std::cout<<J({{"duration_s",seconds},{"motor_output",false},{"synthetic_observations",true},{"priority_streams",priority},{"cuda_stream_flags","default"},{"policy",pr},{"planner",pl}}).dump(2)<<'\n';
+ std::cout<<J({{"duration_s",seconds},{"motor_output",false},{"synthetic_observations",true},{"priority_streams",true},{"cuda_stream_flags","nonblocking"},{"policy",pr},{"planner",pl}}).dump(2)<<'\n';
 }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
