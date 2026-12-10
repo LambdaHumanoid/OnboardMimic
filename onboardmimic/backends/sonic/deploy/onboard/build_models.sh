@@ -15,12 +15,22 @@ mkdir -p engines logs
 # Never promote old validation results after a failed rebuild.
 rm -f planner_engine_validation.json engine_validation.json
 model_dir=../planner/target_vel/V2
-"$python" "$root/download_from_hf.py"
-"$python" convert_layernorm.py "$model_dir/planner_sonic.onnx" "$model_dir/planner_orin.onnx" > logs/layernorm-convert.log
-"$python" fold_topk_shape.py "$model_dir/planner_orin.onnx" "$model_dir/planner_orin_static.onnx" > logs/topk-fold.log
-"$python" convert_einsum.py "$model_dir/planner_orin_static.onnx" "$model_dir/planner_orin_compatible.onnx" > logs/einsum-convert.log
-"$python" validate_layernorm.py "$model_dir/planner_sonic.onnx" "$model_dir/planner_orin.onnx" > logs/layernorm-validate.log
-"$python" validate_planner.py > logs/planner-validate.log
+case "${1:-}" in
+  --prebuilt)
+    # The packaged compatible model is already validated against the original.
+    # Audit it before building target engines; do not download development models.
+    "$python" "$root/scripts/check_prebuilt.py" --files-only
+    ;;
+  '')
+    "$python" "$root/download_from_hf.py"
+    "$python" convert_layernorm.py "$model_dir/planner_sonic.onnx" "$model_dir/planner_orin.onnx" > logs/layernorm-convert.log
+    "$python" fold_topk_shape.py "$model_dir/planner_orin.onnx" "$model_dir/planner_orin_static.onnx" > logs/topk-fold.log
+    "$python" convert_einsum.py "$model_dir/planner_orin_static.onnx" "$model_dir/planner_orin_compatible.onnx" > logs/einsum-convert.log
+    "$python" validate_layernorm.py "$model_dir/planner_sonic.onnx" "$model_dir/planner_orin.onnx" > logs/layernorm-validate.log
+    "$python" validate_planner.py > logs/planner-validate.log
+    ;;
+  *) echo 'Usage: build_models.sh [--prebuilt]' >&2; exit 2 ;;
+esac
 for model in encoder decoder; do
  "$trtexec" --onnx="../policy/release/model_${model}.onnx" --saveEngine="engines/${model}_fp32.engine" "${build_flags[@]}" --noTF32 > "logs/${model}-build.log" 2>&1
 done

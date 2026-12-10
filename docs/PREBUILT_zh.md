@@ -17,7 +17,7 @@
 下载完整的 [OnboardMimic v0.2.1 安装包](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.1)。运行包、模型包和引擎包共同组成一次安装，需要一起解压。
 
 - `OnboardMimic-v0.2.1-runtime.tar.gz`：源码、操作脚本、ARM64 控制程序、ONNX Runtime / CycloneDDS 运行库与许可证。
-- `OnboardMimic-v0.2.1-models.tar.gz`：v1.0、v1.1、Low Latency 的 encoder/decoder 模型、观测配置，以及原始和兼容版 planner ONNX。
+- `OnboardMimic-v0.2.1-models.tar.gz`：v1.0、v1.1、Low Latency 的 encoder/decoder 模型、观测配置，以及Orin 兼容版 planner ONNX。
 - `OnboardMimic-v0.2.1-engines.tar.gz`：v1.0 encoder/decoder 与共享 planner 的 FP32 TensorRT 引擎。
 - `prebuilt_manifest.json`：环境要求、来源、逐文件 SHA-256。
 - `SHA256SUMS`：下载文件校验值。

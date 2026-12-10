@@ -17,7 +17,7 @@ The baseline above remains the hardware-tested configuration. The installer also
 Download the complete [OnboardMimic v0.2.1 package set](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.1). The runtime, models and engines form one installation and must be extracted together.
 
 - `OnboardMimic-v0.2.1-runtime.tar.gz`: source, scripts, ARM64 controller, ONNX Runtime / CycloneDDS libraries and licenses.
-- `OnboardMimic-v0.2.1-models.tar.gz`: encoder/decoder models for v1.0, v1.1 and Low Latency, their observation settings, and original/compatible planner ONNX models.
+- `OnboardMimic-v0.2.1-models.tar.gz`: encoder/decoder models for v1.0, v1.1 and Low Latency, their observation settings, and the Orin-compatible planner ONNX model.
 - `OnboardMimic-v0.2.1-engines.tar.gz`: v1.0 encoder/decoder and shared planner FP32 TensorRT engines.
 - `prebuilt_manifest.json`: platform requirements, provenance and per-file SHA-256 hashes.
 - `SHA256SUMS`: checksums for the downloaded files.

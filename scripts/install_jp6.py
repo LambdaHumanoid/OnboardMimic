@@ -32,7 +32,7 @@ def install_steps(workspace, pico, upgrade, prebuilt=None, lab=True, access='lan
         steps = steps[:2]
         steps.append(([python, ROOT/'scripts/check_prebuilt.py'], env))
         if prebuilt.get('engine_policy') == 'build_on_target':
-            steps.append((['bash', ROOT/'onboardmimic/backends/sonic/deploy/onboard/build_models.sh'], env))
+            steps.append((['bash', ROOT/'onboardmimic/backends/sonic/deploy/onboard/build_models.sh', '--prebuilt'], env))
         else:
             steps.append((['bash', '-c',
                            'set -e; cd "$1"; "$2" validate_engines.py; '

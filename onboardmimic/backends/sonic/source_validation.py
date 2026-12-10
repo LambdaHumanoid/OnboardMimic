@@ -23,7 +23,7 @@ BINARIES = [DEPLOY/'target/release/g1_deploy_onnx_ref'] + [
     for name in ('sonic_state_reader', 'sonic_command_bridge')]
 RESOURCES = [DEPLOY/relative for relative in (
     'policy/release/model_encoder.onnx', 'policy/release/model_decoder.onnx',
-    'planner/target_vel/V2/planner_sonic.onnx', 'planner/target_vel/V2/planner_orin_compatible.onnx',
+    'planner/target_vel/V2/planner_orin_compatible.onnx',
     'policy/release/encoder_model_encoder.trt', 'policy/release/policy_model_decoder.trt',
     'planner/target_vel/V2/planner_planner_orin_compatible.trt')]
 RESOURCES += [ONBOARD/'engines'/name for name in ('encoder_fp32.engine','decoder_fp32.engine','planner_fp32.engine')]
@@ -63,6 +63,7 @@ def inventory(root=ROOT):
             raise RuntimeError('Unsafe release inventory path')
     else:
         names = subprocess.check_output(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], cwd=root).decode().split('\0')
+        names.append(str(DEPLOY/'planner/target_vel/V2/planner_sonic.onnx'))
     names = sorted(set(n for n in names if n) | {str(p) for p in BINARIES+RESOURCES})
     result = {}
     for name in names:

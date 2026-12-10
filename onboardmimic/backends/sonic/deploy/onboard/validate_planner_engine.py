@@ -1,4 +1,4 @@
-"""Compare native TensorRT planner against unchanged ONNX on CPU."""
+"""Compare native TensorRT planner against the compatible ONNX on CPU."""
 import json,time,sys
 from pathlib import Path
 import numpy as np,onnxruntime as ort
@@ -7,7 +7,8 @@ engine_path=sys.argv[1] if len(sys.argv)>1 else 'engines/planner_fp32.engine'
 report_path=sys.argv[2] if len(sys.argv)>2 else 'planner_engine_validation.json'
 model=Model(engine_path)
 options=ort.SessionOptions();options.intra_op_num_threads=2;options.inter_op_num_threads=1
-session=ort.InferenceSession('../planner/target_vel/V2/planner_sonic.onnx',sess_options=options,providers=['CPUExecutionProvider'])
+reference_path='../planner/target_vel/V2/planner_orin_compatible.onnx'
+session=ort.InferenceSession(reference_path,sess_options=options,providers=['CPUExecutionProvider'])
 results=[];passed=True
 extended='--extended' in sys.argv[3:]
 baseline=model.arrays['context_mujoco_qpos'].copy()
@@ -29,6 +30,6 @@ for mode,seed,perturb in cases:
  errors={k:float(np.max(np.abs(model.arrays[k]-a))) for k,a in zip(model.outputs,reference)}
  ok=all(np.allclose(model.arrays[k],a,atol=1e-3,rtol=1e-3) for k,a in zip(model.outputs,reference));passed=passed and ok
  results.append({'mode':mode,'seed':seed,'perturbed_context':perturb,'max_abs_errors':errors,'within_smoke_tolerance':ok,'inference_ms':elapsed*1000})
-report={'engine':engine_path,'cases':results,'passed':passed,'scope':'24 synthetic cases across modes/seeds/small posture perturbations; not closed-loop or physical validation' if extended else 'three deterministic synthetic planner cases only; not physical validation'}
+report={'engine':engine_path,'reference_model':reference_path,'cases':results,'passed':passed,'scope':'24 synthetic cases across modes/seeds/small posture perturbations; not closed-loop or physical validation' if extended else 'three deterministic synthetic planner cases only; not physical validation'}
 Path(report_path).write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))
 if not passed:raise SystemExit(1)

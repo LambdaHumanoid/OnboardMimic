@@ -51,6 +51,18 @@ def verify_startup_report(report):
         raise SystemExit('Missing target-sysroot C++ startup validation; rebuild and run tests/native_startup_smoke.cpp')
 
 
+def verify_planner_conversion(report, original_hash, compatible_hash):
+    """Bind development conversion evidence to the exact packaged Planner."""
+    expected={(mode,seed,perturb) for mode in (0,1,4) for seed in (0,42,1234,65535) for perturb in (False,True)}
+    cases=report.get('cases',[])
+    actual={(r.get('mode'),r.get('seed'),r.get('perturbed_context')) for r in cases}
+    if (report.get('passed') is not True or len(cases)!=24 or actual!=expected
+            or not all(r.get('passed') is True for r in cases)
+            or report.get('models')!={'planner_sonic.onnx':original_hash,'planner_orin_compatible.onnx':compatible_hash}):
+        raise ValueError('Planner conversion evidence missing, incomplete or mismatched')
+    return dict(passed=True,cases=24,models=report['models'])
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--platform',choices=('jp5','jp6'),default='jp5')
@@ -62,6 +74,7 @@ def main():
     p.add_argument('--patchelf',required=True)
     p.add_argument('--version',default='v'+(ROOT/'VERSION').read_text().strip())
     p.add_argument('--native-binary',type=Path,required=True,help='Freshly built ARM64 controller; never executed by this script')
+    p.add_argument('--planner-validation',type=Path,required=True,help='Development original-to-compatible Planner numerical validation')
     p.add_argument('--build-report',type=Path,required=True,help='Source and binary hashes plus toolchain provenance')
     p.add_argument('--bridge-build',type=Path,required=True,help='Fresh ARM64 native bridge binaries')
     p.add_argument('--bridge-report',type=Path,required=True,help='Native bridge build/source hashes')
@@ -90,6 +103,8 @@ def main():
     model_spec=json.loads((ROOT/'onboardmimic/backends/sonic/resources.json').read_text())['models']
     for item in model_spec['files'].values():
         if digest(snap/'source'/item['destination'])!=item['sha256']:raise SystemExit('Original model hash mismatch')
+    compatible=snap/'source/planner/target_vel/V2/planner_orin_compatible.onnx'
+    conversion=verify_planner_conversion(json.loads(a.planner_validation.read_text()),model_spec['files']['planner_sonic.onnx']['sha256'],digest(compatible))
     # Ensure bundled runtime libraries are the exact ones used for the new link.
     runtime_libraries={
         'libunitree_sdk2.a':snap/'source/thirdparty/unitree_sdk2/lib/aarch64/libunitree_sdk2.a',
@@ -128,7 +143,8 @@ def main():
         copy(sdk/'LICENSE','licenses/unitree_sdk2/LICENSE','runtime')
         for path in (sdk/'licenses').rglob('*'):
             if path.is_file():copy(path,'licenses/unitree_sdk2/'+str(path.relative_to(sdk/'licenses')),'runtime')
-        for item in model_spec['files'].values():
+        for name,item in model_spec['files'].items():
+            if name=='planner_sonic.onnx':continue
             copy(snap/'source'/item['destination'],'onboardmimic/backends/sonic/deploy/'+item['destination'],'models')
         copy(snap/'source/planner/target_vel/V2/planner_orin_compatible.onnx','onboardmimic/backends/sonic/deploy/planner/target_vel/V2/planner_orin_compatible.onnx','models')
         for model,name,path in variant_sources:
@@ -148,7 +164,7 @@ def main():
                 if path.suffix in ('.token','.key','.pem') or any(x in path.parts for x in ('private','__pycache__')):raise SystemExit('Forbidden file: '+name)
                 inventory[name]={'sha256':digest(path),'size':path.stat().st_size,'asset_group':group}
         manifest={'profile':{'robot':'unitree_g1','backend':'sonic','layout':'onboardmimic'},'version':a.version,'source_commit':commit,'platform':target,'jetpack_profile':a.platform,'engine_policy':('bundled' if engines is not None else 'build_on_target'),
-                  'variant_engine_policy':'build_and_qualify_on_target',
+                  'variant_engine_policy':'build_and_qualify_on_target','planner_conversion_validation':conversion,
                   'provenance':{'native_build':build_report.get('method','unspecified'),'build_timestamp_utc':build_report.get('built_at_utc'),'engine_snapshot':(('target Jetson validation' if engines is not None else 'generated on target; no bundled engines') if a.platform=='jp6' else '2026-10-19 onboard deployment (unchanged engines)'),'original_binary_sha256':digest(original),'packaged_binary_sha256':digest(binary),'binary_modification':'Recompiled current native sources; RUNPATH relocated with patchelf','qualification':'Fresh ARM64 build with audited models; engine provenance is recorded separately. Target-device inference and physical commissioning remain required; no robot execution during packaging.'},'files':inventory}
         (stage/'prebuilt_manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
         shutil.copyfile(stage/'prebuilt_manifest.json',a.output/'prebuilt_manifest.json')

@@ -35,7 +35,7 @@ class ReleaseProfileTests(unittest.TestCase):
                                      {'engine_policy': 'build_on_target'})
         commands = [' '.join(map(str, c)) for c, _ in steps]
         self.assertFalse(any('build_orin.sh' in c or 'native_bridge/build.sh' in c for c in commands))
-        self.assertTrue(any('build_models.sh' in c for c in commands))
+        self.assertTrue(any('build_models.sh --prebuilt' in c for c in commands))
         self.assertIn('--inference', commands[-2])
         self.assertIn('--configure-only', commands[-1])
 
