@@ -43,6 +43,9 @@ class Collector:
         selection = self.root/'selected-task.json'
         if selection.exists():
             self.task_id = json.loads(selection.read_text()).get('task_id')
+        from .operation_voice import RecordingVoice
+        self.voice = RecordingVoice(getattr(runtime_status, 'notify_recording', None))
+        self.voice_recording = False
         self.stop_event = threading.Event()
         self.thread = None
         self.state, self.error, self.episode_id = "idle", "", None
@@ -74,6 +77,19 @@ class Collector:
         self.controllers = ControllerInput(self, config.get('pico_status_file'), runtime_status)
         if config.get('pico_status_file'):
             self.controllers.start()
+
+    def recording_started(self, now):
+        # Called only once both robot feedback and video are fresh.
+        with self.lock:
+            if self.state != 'arming': return
+            self.state, self.started = 'recording', now
+            self.voice_recording = True
+            self.voice.notify('start', self.episode_id)
+
+    def recording_stopped(self):
+        if self.voice_recording:
+            self.voice_recording = False
+            self.voice.notify('stop', self.episode_id)
 
     def status(self):
         with self.lock:
@@ -129,6 +145,7 @@ class Collector:
                     raise ValueError("no active capture")
                 self.state = "stopping"
                 self.stop_event.set()
+                self.recording_stopped()
             elif action == "select":
                 if self.state not in ("idle", "saved", "discarded"):
                     raise ValueError("another episode is selected")
@@ -176,9 +193,11 @@ class Collector:
         except Exception as exc:
             error = str(exc)
             if raw and getattr(raw, "incidents", None) and raw.previous:
-                raw.incidents.submit(raw.previous,None,time.monotonic_ns(),reason=error,
+                raw.incidents.submit(raw.previous,raw.diagnostic_context.pop('rejected_controller_sample',None),time.monotonic_ns(),reason=error,
                                      context=dict(raw.diagnostic_context))
         finally:
+            with self.lock:
+                self.recording_stopped()
             if raw:
                 try:
                     raw.finish(error)
@@ -226,6 +245,7 @@ class Collector:
             self.thread.join(timeout=130)
             if self.thread.is_alive():
                 raise RuntimeError("collector worker has not stopped")
+        self.voice.close()
         self.exports.close()
         self.process_lock.close()
         if self.camera:self.camera.close()

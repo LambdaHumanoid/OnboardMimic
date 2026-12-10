@@ -6,6 +6,7 @@ import time
 from ..contracts import validate_spec, fingerprint
 from ..reference_dataset import RawEpisode
 from ..video_timing import MpegTsPtsExtractor
+from ..recording_monitor import RecordingMonitor
 
 TOPIC = b'oml/controller/v1'
 
@@ -25,7 +26,7 @@ def ready(status, spec):
 def recording_status(read_status, spec, session, observe):
     """Confirm a transient stale snapshot before aborting; never accept it as ready.
 
-    No frames are consumed by the caller during this bounded recheck. Contract,
+    Called by the readiness worker during capture. Contract,
     session, mode and every runtime gate must pass on the returned snapshot.
     """
     deadline = time.monotonic() + .1
@@ -87,7 +88,11 @@ class ReferenceCapture:
         camera = getattr(owner, 'camera', None)
         parser = None if camera else MpegTsPtsExtractor(); seen = {}; sequence = 0
         begin = time.monotonic(); started = None; checked = 0
+        monitor = RecordingMonitor(lambda observe: recording_status(
+            owner.runtime_status, raw.spec, raw.manifest['session_id'], observe))
+        last_receive = None
         try:
+            monitor.start()
             sub.connect(owner.config['telemetry_endpoint'])
             udp.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4*1024*1024)
             poller = zmq.Poller(); poller.register(sub, zmq.POLLIN)
@@ -97,17 +102,20 @@ class ReferenceCapture:
                 poller.register(udp.fileno(), zmq.POLLIN)
             while not owner.stop_event.is_set():
                 now = time.monotonic()
-                if now-checked >= .5:
-                    def observe(status):
+                for observations, timing in monitor.drain():
+                    raw.append('runtime.jsonl', timing)
+                    for received_ns, status in observations:
                         evidence = status.get('lab', {})
-                        raw.append('runtime.jsonl', dict(received_monotonic_ns=time.monotonic_ns(),
+                        raw.append('runtime.jsonl', dict(received_monotonic_ns=received_ns,
                             state=status.get('state'), input_mode=status.get('input_mode'),
                             mode_switch_pending=bool(status.get('mode_switch_pending')),
                             contract_sha256=evidence.get('contract_sha256'), session_id=evidence.get('session_id'),
                             record_ready=evidence.get('record_ready') is True, reason=evidence.get('reason', ''),
                             diagnostics=evidence.get('diagnostics'),
                             recording_validation=evidence.get('recording_validation')))
-                    recording_status(owner.runtime_status, raw.spec, raw.manifest['session_id'], observe)
+                raw.diagnostic_context['recording_monitor'] = monitor.snapshot()
+                monitor.check()
+                if now-checked >= .5:
                     if shutil.disk_usage(owner.root).free < 512*1024**2: raise ValueError('disk space below 512 MiB')
                     checked = now
                 events = dict(poller.poll(10))
@@ -115,16 +123,24 @@ class ReferenceCapture:
                     for _ in range(32):
                         try: packet = sub.recv_multipart(zmq.NOBLOCK)
                         except zmq.Again: break
+                        received=time.monotonic_ns()
                         if len(packet) != 2 or packet[0] != topic: raise ValueError('invalid telemetry envelope')
                         sample = json.loads(packet[1])
                         if sample['session_id'] != raw.manifest['session_id']: raise ValueError('telemetry session mismatch')
-                        received=time.monotonic_ns()
+                        decoded=time.monotonic_ns()
                         raw.append('runtime.jsonl',dict(event='controller_received',index=sample.get('index'),
-                            received_monotonic_ns=received,publication=sample.get('capture_diagnostics')))
+                            received_monotonic_ns=received,decoded_monotonic_ns=decoded,
+                            receive_gap_ns=None if last_receive is None else received-last_receive,
+                            source_age_ns=received-sample['timestamp_monotonic_ns'],
+                            publication=sample.get('capture_diagnostics')))
+                        last_receive = received
+                        monitor.check()
                         try:raw.controller(sample, received, take_ownership=True)
                         except (ValueError,KeyError,TypeError,OSError) as exc:
                             raw.append('runtime.jsonl',dict(event='controller_rejected',index=sample.get('index'),
-                                received_monotonic_ns=received,reason=str(exc)))
+                                received_monotonic_ns=received,source_timestamp_monotonic_ns=sample.get('timestamp_monotonic_ns'),
+                                source_age_ns=received-sample['timestamp_monotonic_ns'],reason=str(exc)))
+                            raw.diagnostic_context['rejected_controller_sample'] = sample
                             raise
                         if sample['reference_evidence'] == 'consumed': seen['controller'] = time.monotonic()
                 packets = camera.drain() if camera else []
@@ -145,14 +161,15 @@ class ReferenceCapture:
                 fresh = all(now-seen.get(k, -1e20) <= .5 for k in ('controller', 'camera'))
                 if started is None:
                     if fresh:
+                        monitor.check()
                         started = now
-                        with owner.lock:
-                            if owner.state != 'stopping': owner.state = 'recording'
-                            owner.started = now
+                        owner.recording_started(now)
                     elif now-begin > 15: raise ValueError('等待数据源超时 / Waiting for sources timed out: '+', '.join(k for k in ('controller','camera') if now-seen.get(k,-1e20)>.5))
                 elif not fresh: raise ValueError('数据源失联 / Stream lost freshness: '+', '.join(k for k in ('controller','camera') if now-seen.get(k,-1e20)>.5))
                 with owner.lock: owner.counts = dict(raw.manifest['counts'])
+            monitor.check()
             if started is None: raise ValueError('采集尚未开始，缺少数据源 / Capture stopped while waiting for: '+', '.join(k for k in ('controller','camera') if time.monotonic()-seen.get(k,-1e20)>.5))
         finally:
+            monitor.close()
             if camera:camera.end()
             udp.close(); sub.close(); context.term()

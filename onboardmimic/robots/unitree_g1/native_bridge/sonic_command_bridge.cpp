@@ -231,6 +231,10 @@ int main(int argc,char** argv){try{
  std::deque<Sample> history;uint64_t last_log=0,window_until=0,last_trigger=0;std::array<uint64_t,2> max_gap{},max_wall{},max_lock{},max_valid_age{};int last_state=-1,last_protection_phase=0;bool intrusion_reported=false,observer_error_reported=false;
  while(rclcpp::ok()){
   if(protection)protection->serve_once([&](const J& request,const ucred& peer){
+   if(request.value("action",std::string{})=="operation_voice"){
+    if(peer.uid!=getuid()||request.at("protocol")!=1)throw std::runtime_error("unauthorized voice request");
+    return J{{"protocol",1},{"queued",voice&&voice->announce(request.at("clip").get<std::string>())}};
+   }
    std::lock_guard<std::mutex> lock(shared.mutex);
    return protection->handle(request,peer,shared.protection,shared.feedback,sonic_bridge::ns()/1e9);
   });

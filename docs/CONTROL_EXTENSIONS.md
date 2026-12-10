@@ -84,6 +84,8 @@ The setting persists across boots and changes only the web listen address; it do
 
 </details>
 
+Mode changes from either the web page or PICO controllers play **“Planner”** or **“Pose”** once through the robot speaker after the controller confirms the transition. Recording plays **“Start”** when video and robot data are ready, and **“Stop”** when capture ends. Audio is generated in advance and played asynchronously; protection announcements take priority.
+
 ## Planner walking
 
 Hold to walk forward/backward/left/right or turn; release to stop. WASD / arrows walk, Q/E turn, Space/Esc stop motion. Desktop buttons support holding the left mouse button. Mobile joysticks send discrete commands along the dominant direction; joystick displacement does not change speed.

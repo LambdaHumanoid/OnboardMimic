@@ -1,6 +1,9 @@
 (()=>{
  const $=id=>document.getElementById(id),held=new Map(),client=crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2);
  let seq=0,token='',state={},ready=false,last=0,busy=false,commandBusy=false,speedEdited=false,tab='planner',localMessage='',messageScope='',pollError='',commandRevision=0;
+ let voiceBusy=false;
+ function paintVoice(){const b=$('operation-voice');if(!b)return;const enabled=state.operation_voice?.enabled;b.disabled=voiceBusy||typeof enabled!=='boolean';b.checked=enabled===true;}
+ if($('operation-voice'))$('operation-voice').onchange=async()=>{const enabled=$('operation-voice').checked;voiceBusy=true;paintVoice();try{state.operation_voice=await post('/api/operation-voice',{enabled})}catch(e){setMessage(e.message)}finally{voiceBusy=false;paintVoice()}};
  const scope=s=>JSON.stringify([s.epoch,s.pids,s.state,s.input_mode,s.mode_switch_pending,s.setup_available,s.setup_message]);
  function setMessage(text){localMessage=text;messageScope=scope(state);paintMessage();}
  function paintMessage(){ $('message').textContent=pollError||state.setup_error||state.workflow_error||state.mode_switch_error||localMessage||state.setup_message||''; }
@@ -32,7 +35,7 @@
   for(const name of ['pointerup','pointercancel','lostpointercapture'])p.addEventListener(name,e=>{if(p._pointer!==e.pointerId)return;p._pointer=null;p.querySelector('.knob').style.transform='';end(id)});
   p.oncontextmenu=e=>e.preventDefault();
  });
- function render(s){if(messageScope!==scope(s))localMessage='';paintHealth(s);document.body.dataset.controllerState=s.state||"unavailable";window.onboardMimicPlatform.update(s);state=s;last=Date.now();const t=s.telemetry||{};ready=s.capabilities?.includes('planner')&&s.planner_control_allowed&&s.state==='active'&&s.input_mode==='planner'&&!s.mode_switch_pending&&t.fresh&&t.valid&&!t.faults?.length;if(!ready)release();dirs.forEach(b=>b.disabled=!ready||commandBusy);document.querySelectorAll('[data-stick]').forEach(p=>p.setAttribute('aria-disabled',String(!ready||commandBusy)));$('speed').disabled=!ready||held.size>0||commandBusy;if(Number.isFinite(s.max_speed))$('speed').max=s.max_speed;for(const mode of ['planner','pose'])$(mode+'-tab').hidden=!s.capabilities?.includes(mode);if(!speedEdited&&Number.isFinite(s.default_speed))$('speed').value=s.default_speed;
+ function render(s){if(messageScope!==scope(s))localMessage='';paintHealth(s);document.body.dataset.controllerState=s.state||"unavailable";window.onboardMimicPlatform.update(s);state=s;paintVoice();last=Date.now();const t=s.telemetry||{};ready=s.capabilities?.includes('planner')&&s.planner_control_allowed&&s.state==='active'&&s.input_mode==='planner'&&!s.mode_switch_pending&&t.fresh&&t.valid&&!t.faults?.length;if(!ready)release();dirs.forEach(b=>b.disabled=!ready||commandBusy);document.querySelectorAll('[data-stick]').forEach(p=>p.setAttribute('aria-disabled',String(!ready||commandBusy)));$('speed').disabled=!ready||held.size>0||commandBusy;if(Number.isFinite(s.max_speed))$('speed').max=s.max_speed;for(const mode of ['planner','pose'])$(mode+'-tab').hidden=!s.capabilities?.includes(mode);if(!speedEdited&&Number.isFinite(s.default_speed))$('speed').value=s.default_speed;
  const model=s.sonic_model;const modelSelect=$('sonic-model');
  if(modelSelect){
   const options=model?.options||[];const key=JSON.stringify(options);

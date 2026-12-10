@@ -162,7 +162,10 @@ def make_server(gateway, token, port=0):
                 except ValueError as exc:return self.respond({'error':str(exc)},404)
             if self.path != '/api/controller':
                 return self.respond({'error': 'not found'}, 404)
-            self.respond(getattr(gateway, 'query_status', gateway.status)())
+            result = dict(getattr(gateway, 'query_status', gateway.status)())
+            voice = getattr(gateway, 'operation_voice', None)
+            result['operation_voice'] = voice.settings() if voice else None
+            self.respond(result)
 
         def do_POST(self):
             if not self.authorized():
@@ -179,6 +182,14 @@ def make_server(gateway, token, port=0):
                 x = json.loads(payload)
                 if not isinstance(x, dict):
                     raise ValueError('请求必须是对象')
+                if self.path == '/api/operation-voice':
+                    voice = getattr(gateway, 'operation_voice', None)
+                    if voice is None: raise ValueError('Operation voice unavailable')
+                    return self.respond(voice.settings(x))
+                if self.path == '/api/notifications/recording':
+                    voice = getattr(gateway, 'operation_voice', None)
+                    if voice is None: return self.respond({'queued': False})
+                    return self.respond(voice.recording(x))
                 self.respond(gateway.request(self.path, x))
             except (ValueError, TypeError, KeyError, IndexError, StopIteration, TimeoutError, RuntimeError) as e:
                 self.respond({'error': str(e)}, 409)

@@ -4,7 +4,7 @@ English · [简体中文](collection.md)
 
 ## Controller and bare-hand modes
 
-Select **Controller mode / Bare-hand mode** in OM's **PICO Pose** panel. X switches Pose / Planner without creating a task or recording. Bare-hand mode disables controller shortcuts; full-body tracking is unchanged.
+Select **Controller mode / Bare-hand mode** in OM's **Pose** panel. X switches Pose / Planner without creating a task or recording. Bare-hand mode disables controller shortcuts; full-body tracking is unchanged.
 
 In controller mode, A uses the task and collector currently selected or entered in Lab. Changes synchronize to the background service automatically; no separate binding is required. A new task is created when recording first starts. X does not depend on a task, camera or recording readiness.
 
@@ -17,6 +17,8 @@ In controller mode, A uses the task and collector currently selected or entered 
 The installer adds `pico_status_file` to `collection.json`, pointing at the local PICO receiver's `runs/live/status.json`. Independent installations can configure this path explicitly without importing OM. Older configurations show “Controller receiver not configured” until this setting is added.
 
 Deploy the receiver code together with the `onboardmimic-pico-receiver:controllers-20261208` image built by `prepare_container.sh` to provide independent left/right controller timestamp getters. Replacing receiver Python alone is insufficient. Older SDKs retain body tracking but expose no controller inputs; head timestamps are never substituted. Service changes retain OM's stopped-control and confirmed-estop deployment checks.
+
+Web and controller recording share the same audio cues: **“Start”** once data sources are ready and capture begins, and **“Stop”** when capture stops or aborts. Cancelling while waiting for sources does not announce a start. The Collector sends notifications asynchronously through the authenticated OM HTTP interface; audio failure does not affect capture, and protection announcements take priority.
 
 ## Configuration and recording
 
@@ -59,3 +61,5 @@ The recorder permits one immediate recheck only when `recording_status_snapshot_
 | Data segmentation | Unproven index gaps or source time gaps over 60 ms; camera alignment rejection | Segment boundary, not a recording-duration cutoff |
 
 Replay scheduling stops on a callback gap over 50 ms, one-step lateness over 30 ms, accumulated correction over 50 ms within one second, or total correction over 100 ms. These are execution safeguards, not capture limits. Task name and collector name accept 100 characters each; task description accepts 500.
+
+During recording, a separate readiness worker starts a check every 0.5 seconds without blocking policy-frame or video reception. Queries have a 1-second deadline; capture stops if more than 1.5 seconds have elapsed since the start of the last successful check. Session, contract, permission, fault and 250 ms per-frame freshness checks remain active. Diagnostics include query wall/thread CPU time, receive gaps, decode completion times and rejected frames.

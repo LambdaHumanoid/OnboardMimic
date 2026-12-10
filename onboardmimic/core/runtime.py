@@ -158,6 +158,8 @@ def run():
     if args.experimental_protection_socket:
         from .protection.client import ProtectionClient
         gateway.protection_executor = ProtectionClient(args.experimental_protection_socket)
+        from .operation_voice import OperationVoice
+        gateway.operation_voice = OperationVoice(args.experimental_protection_socket, settings_path=state/'operation-voice.json')
     if replay_path:
         gateway.reference_replay=backend.reference_replay(gateway,replay_path)
     from .commands import PlannerLease
@@ -201,6 +203,7 @@ def run():
         logging.getLogger('runtime_audit').exception('Runtime failed')
         raise
     finally:
+        if gateway.operation_voice: gateway.operation_voice.close()
         gateway.runtime_diagnostics.close()
         if gateway.pose_reader:
             gateway.pose_reader.stop.set()

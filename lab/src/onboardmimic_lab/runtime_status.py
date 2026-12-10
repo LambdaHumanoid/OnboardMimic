@@ -32,6 +32,9 @@ class RuntimeStatus:
             except ValueError: reason = str(exc)
             raise ValueError(reason) from None
 
+    def notify_recording(self, event):
+        return self.call('/api/notifications/recording', event)
+
     def controller(self):
         return self.call('/api/controller')
 

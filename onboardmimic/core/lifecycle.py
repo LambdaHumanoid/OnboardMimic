@@ -38,6 +38,7 @@ class Lifecycle(Gateway):
         self.input_mode = 'planner'
         self.mode_pending = False
         self.mode_requested_at = 0.
+        self.operation_voice = None
         self.mode_error = ''
         self.policy_feedback = None
         self.allow_wbc_exit_tests = False
@@ -619,7 +620,12 @@ class Lifecycle(Gateway):
             completed=self.input_mode!='pose' or value.get('pose_entry_progress') == 1.0
             if at>self.mode_requested_at+.1 and now-at<.25 and expected and value.get('playing') is True and completed:
                 if self.input_mode=='pose': self.pose_reader.release_reference()
-                self.mode_pending=False;return
+                self.mode_pending=False
+                if self.operation_voice:
+                    try: self.operation_voice.notify(self.input_mode, self.epoch+':'+self.input_mode)
+                    except Exception:
+                        logging.getLogger('runtime_audit').exception('operation_voice_unavailable')
+                return
         if now-self.mode_requested_at>(5 if self.input_mode=='pose' else 2):
             if self.input_mode=='pose':self.begin_mode('planner','Pose 接管未确认，返回 Planner')
             else:self.halt('Planner 回退超时，控制器未确认模式')

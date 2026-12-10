@@ -176,7 +176,7 @@ def make_server(console, host='127.0.0.1', port=0):
                     elapsed_ms=round((time.monotonic()-began)*1000, 3)), ensure_ascii=False))
                 return self.reply({'error': str(message)}, code)
             try:
-                if self.path not in ('/api/controller','/api/control','/api/protection-test','/api/controller-input'):return self.reply({'error':'Not found'},404)
+                if self.path not in ('/api/controller','/api/control','/api/protection-test','/api/controller-input','/api/operation-voice'):return self.reply({'error':'Not found'},404)
                 origin=self.headers.get('Origin')
                 if origin and urlsplit(origin).netloc!=self.headers.get('Host'):return rejected('跨站控制已拒绝',403)
                 if not secrets.compare_digest(self.headers.get('X-Control-Token',''),console.token):return rejected('请刷新控制页',403)
@@ -185,6 +185,8 @@ def make_server(console, host='127.0.0.1', port=0):
                 x=json.loads(self.rfile.read(size))
                 if not isinstance(x,dict):raise ValueError('无效请求')
                 action = str(x.get('action',''))[:64]
+                if self.path == '/api/operation-voice':
+                    return self.reply(console.backend.client.call('/api/operation-voice', x))
                 if self.path == '/api/controller-input':
                     if set(x) != {'enabled'} or type(x['enabled']) is not bool:raise ValueError('invalid input mode')
                     return self.reply(controller_input(console.lab_embed, x['enabled']))

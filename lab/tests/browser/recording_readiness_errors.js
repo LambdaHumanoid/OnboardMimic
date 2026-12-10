@@ -15,4 +15,13 @@ for(const language of ['zh-CN','en']){
   else assert.ok(message.startsWith('录制就绪检查未通过：'));
  }
 }
+for(const language of ['zh-CN','en']){
+ const context={navigator:{language},Event:class{},document:{body:{dataset:{}},documentElement:{},querySelectorAll:()=>[],dispatchEvent(){}},window:{addEventListener(){}}};
+ vm.runInNewContext(bridge,context);
+ for(const reason of ['controller timestamp is stale or not local','runtime recording readiness query timed out','runtime recording readiness monitor expired','runtime recording readiness observations overflow']){
+  const message=context.window.labLanguage.error(reason);
+  assert.notEqual(message,reason);assert.ok(!message.includes('操作未完成'));
+  assert.equal(/[\u3400-\u9fff]/.test(message),language==='zh-CN');
+ }
+}
 console.log('Recording readiness errors: Chinese and English passed');

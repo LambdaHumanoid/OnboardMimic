@@ -1,6 +1,10 @@
 /* UI-only localization: never sends a control request or replaces controls. */
 (()=>{
  const messages={
+ "语音播报：开启":"Voice prompts: On",
+ "语音播报：关闭":"Voice prompts: Off",
+ "语音播报":"Voice prompts",
+ "控制模式与录制提示；保护语音始终开启":"Mode and recording prompts; protection announcements stay on",
  "关节数据无效：": "Invalid joint data: ",
  "IMU 四元数无效：": "Invalid IMU quaternion: ",
  "更多异常见停机证据": "See stop evidence for additional faults",
