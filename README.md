@@ -48,7 +48,7 @@ OM and Lab share the root [`VERSION`](VERSION). Use the v0.2.1 package for your 
 
 - [ ] **Integrate SuperMimic as an onboard backend. / 接入 SuperMimic 板载后端。**
 - [x] Integrate recording and replay tooling in Lab. / 内置 Lab 数采与回放工具。
-- [ ] Adapt SONIC’s low-latency and newer policy variants. / 适配 SONIC 的低延迟版本和更新策略。
+- [x] Adapt SONIC’s low-latency and newer policy variants. / 适配 SONIC 的低延迟版本和更新策略。
 - [ ] Bring more controllers and robot bodies onboard. / 适配更多控制器与机器人本体。
 
 ## 📡 Let your Wi-Fi take a coffee break / 让 Wi-Fi 歇一会儿
