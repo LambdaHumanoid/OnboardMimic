@@ -163,12 +163,21 @@ class NativeReplay:
         with self.lock:
             try:
                 controller = self.client.controller()
-                self.controller_running = bool(controller.get('state')=='active' and controller.get('backend')=='sonic' and controller.get('pids'))
+                self.controller_running = bool(controller.get('state')=='active' and controller.get('backend') in ('sonic','anchor1') and controller.get('pids'))
                 self.controller_checked = time.monotonic()
                 execution = controller.get('execution')
                 if not isinstance(execution, dict):
                     self.available = False
                     raise ValueError('OM reference replay is not enabled on this gateway')
+                # A different console may load the next plan after a confirmed
+                # handoff. Observe it without inheriting its run or stop rights.
+                if (self.plan_id and self.plan_id != execution.get('plan_id') and
+                        (not self.attempted or (self.latest and self.latest['state'] in TERMINAL
+                         and (self.latest.get('stop_ack') or self.latest.get('completion_ack'))))):
+                    self.plan_id = self.run_id = self.plan_summary = self.previous_position = None
+                    self.episode = self.segment = self.owner = self.pending_action = None
+                    self.sources = []
+                    self.attempted = False
                 if self.plan_id:
                     # Controller includes the same execution status and owner snapshot.
                     value = execution

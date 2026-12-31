@@ -1,5 +1,6 @@
 """Prepare Lab/protected replay configuration; --apply installs on an idle target."""
 import argparse
+import ipaddress
 import json
 from pathlib import Path
 import shlex
@@ -25,6 +26,13 @@ def bundle(root, home, origin, pico=False, access='lan'):
         raise ValueError('Choose local or lan access')
     host = '['+parsed.hostname+']' if ':' in parsed.hostname else parsed.hostname
     lab_url = parsed.scheme+'://'+host+':8773/embed'
+    if access == 'lan' and parsed.scheme == 'http' and parsed.port == 8769:
+        try:
+            ipaddress.IPv4Address(parsed.hostname)
+        except ValueError:
+            pass  # Keep explicitly configured DNS names and reverse proxies.
+        else:
+            origin = lab_url = 'auto'
     config = home/'.config/onboardmimic'
     data = home/'.local/share/onboardmimic-lab/data'
     socket = config/'protection/control.sock'
@@ -51,7 +59,7 @@ def bundle(root, home, origin, pico=False, access='lan'):
         result['units/onboardmimic-lab-'+role+'.service'] = '[Unit]\nDescription=OnboardMimic Lab '+role+'\n'+dependency+'[Service]\nType=simple\nWorkingDirectory='+unit_path(root)+'\nExecStart='+quote(root/'.lab-venv/bin/python')+' -m onboardmimic_lab.'+module+' '+args+'\nKillMode=control-group\nRestart=on-failure\nRestartSec=3\nTimeoutStopSec=140\nUMask=0077\n[Install]\nWantedBy=default.target\n'
     connection = dict(gateway='http://127.0.0.1:18921', token_file=str(config/'http.token'))
     result['config/real-replay.json'] = json.dumps(connection, indent=2)+'\n'
-    capture = dict(connection, capture_adapter='sonic-native-v2', root=str(data), same_host=True,
+    capture = dict(connection, capture_adapter='native-v2', root=str(data), same_host=True,
                    pico_status_file=str(root/'onboardmimic/inputs/pico/runs/live/status.json'),
                    controller_spec_file=str(spec), telemetry_endpoint='tcp://127.0.0.1:16691', camera_port=18554)
     result['config/collection.json'] = json.dumps(capture, indent=2)+'\n'
@@ -100,6 +108,9 @@ def validate_bundle(root, home, files, require_token=True):
         targets[target] = text
     for unit in ('onboardmimic.service', 'onboardmimic-console.service', 'onboardmimic-bridge.service', *LAB_UNITS):
         for existing in (home/'.config/systemd/user'/(unit+'.d')).glob('*.conf'):
+            from scripts.wbc_profiles import managed
+            if managed(existing, home, roots):
+                continue
             if unit == 'onboardmimic-console.service' and existing.name == '90-setup-access.conf':
                 from onboardmimic.backends.sonic.setup import access_dropin
                 if existing.read_text() in [access_dropin(r, home/'.config/onboardmimic', mode) for r in roots for mode in ('local','lan')]:

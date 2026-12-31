@@ -26,11 +26,7 @@
   $('replay-segment').disabled=busy||active;
   $('replay-validation-state').textContent=row?.export_ready===false&&row.export?.state==='failed'?t('数据处理失败，原始数据已保留。请在数采页重试数据处理。','Data processing failed; raw data is retained. Retry from the collection tab.'):row?.export_ready===false?t('原始数据已保存，等待数据处理完成后才能回放。可继续采集下一条。','Raw data saved. Replay requires completed data processing; you can record the next episode.'):busy?t('正在准备回放…','Preparing replay…'):verified?'':segments.length>1&&segment==null?t('请选择一段连续的时间范围。','Choose a continuous time range.'):'';
   $('replay-validation-state').dataset.attention=row?.export_ready===false?'blocked':busy?'busy':(!verified&&segments.length>1&&segment==null?'blocked':'');
-  const video=$('replay-recorded-video'),url=selected&&row?.export_ready!==false?'/api/replay/preview?episode='+encodeURIComponent(selected):'';
-  video.hidden=!row||row.export_ready===false;
-  if(!row||row.export_ready===false)$('replay-preview-error').hidden=true;
-  if(url&&video.getAttribute('src')!==url){$('replay-preview-error').hidden=true;video.src=url;}
-  if(!url&&video.hasAttribute('src')){video.pause();video.removeAttribute('src');video.load();}
+  setPreview(selected&&row&&row.export_ready!==false?'/api/replay/preview?episode='+encodeURIComponent(selected):'');
   $('replay-video-placeholder').hidden=!!row&&row.export_ready!==false;
   window.labLanguage.showError($('replay-error'),error||pollError||'');
   if(listFailures&&!error&&!pollError&&!busy){$('replay-empty').textContent=t('正在重新获取记录列表…','Refreshing the recording list…');}
@@ -48,8 +44,45 @@
  $('replay-episode').onchange=()=>{revision++;selected=$('replay-episode').value;segment=null;segments=[];verified=null;error='';render();if(selected&&data?.episodes?.find(e=>e.id===selected)?.export_ready!==false)command('inspect');};
  $('replay-task').onchange=()=>{revision++;selectedTask=$('replay-task').value;selected='';segment=null;segments=[];verified=null;error='';render();};
  $('replay-segment').onchange=()=>{revision++;segment=$('replay-segment').value===''?null:Number($('replay-segment').value);verified=null;error='';render();if(segment!==null)command('inspect');};
- $('replay-recorded-video').onloadeddata=()=>{$('replay-preview-error').hidden=true;};
- $('replay-recorded-video').onerror=()=>{$('replay-preview-error').hidden=false;};
+ const media=$('replay-recorded-video'),notice=$('replay-preview-error'),retry=$('replay-preview-retry');
+ let previewUrl='',attempts=0,retryTimer=null,mediaCode=0;
+ function previewMessage(){
+  notice.hidden=!mediaCode;
+  retry.hidden=!mediaCode||retryTimer!==null;
+  if(!mediaCode)return;
+  const reasons=[
+   t('视频加载超时','Video load timed out'),t('视频加载被中断','Video loading interrupted'),
+   t('视频网络请求失败','Video network request failed'),t('浏览器无法解码视频','Browser could not decode video'),
+   t('视频源不可用或格式不支持','Video source unavailable or unsupported')
+  ];
+  notice.textContent=(reasons[mediaCode]||reasons[0])+' · '+(retryTimer!==null?
+   t('正在重试','Retrying')+' '+attempts+'/2':t('可单独重试视频预览','Retry the video preview separately'));
+ }
+ function clearPreview(){
+  if(retryTimer!==null)clearTimeout(retryTimer);
+  retryTimer=null;mediaCode=0;previewMessage();
+ }
+ function setPreview(url){
+  media.hidden=!url;
+  if(url===previewUrl){previewMessage();return;}
+  clearPreview();previewUrl=url;attempts=0;
+  if(url)media.src=url;
+  else if(media.hasAttribute('src')){media.pause();media.removeAttribute('src');media.load();}
+ }
+ media.onloadedmetadata=media.onloadeddata=()=>{if(!media.error)clearPreview();};
+ media.onerror=()=>{
+  if(!previewUrl||!media.error||retryTimer!==null)return;
+  mediaCode=media.error.code;
+  if(attempts<2){
+   const expected=previewUrl;
+   retryTimer=setTimeout(()=>{
+    retryTimer=null;
+    if(expected===previewUrl&&media.error){media.load();previewMessage();}
+   },[600,1800][attempts++]);
+  }
+  previewMessage();
+ };
+ retry.onclick=()=>{if(previewUrl){clearPreview();attempts=0;media.load();}};
  document.addEventListener('lab-language-change',render);
  document.addEventListener('lab-physical-status',()=>{const active=window.labPhysicalActive?.();$('replay-task').disabled=busy||active||window.labSimulationActive()||!data?.tasks?.length;$('replay-episode').disabled=busy||active||window.labSimulationActive()||!selectedTask;$('replay-segment').disabled=busy||active||window.labSimulationActive();});
  document.addEventListener('lab-collection-status',e=>{$('tab-recording').hidden=!['arming','recording','stopping','saving'].includes(e.detail.state);});

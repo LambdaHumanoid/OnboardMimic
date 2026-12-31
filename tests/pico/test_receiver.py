@@ -9,6 +9,27 @@ def frame(stamp=100):
  return dict(head=dict(timestamp_ns=stamp,pose=p),body=dict(timestamp_ns=stamp,poses=[p[:] for _ in range(24)]),motion=dict(timestamp_ns=stamp,serials=['L','R','W','LA','RA'],poses=[p[:] for _ in range(5)]))
 
 class ReceiverTest(unittest.TestCase):
+ def test_optional_hand_clocks_and_expiry(self):
+  from unittest.mock import Mock
+  sdk=Mock()
+  sdk.get_left_hand_timestamp_ns.return_value=123
+  sdk.get_left_hand_is_active.return_value=1
+  sdk.get_left_hand_tracking_state.return_value=[[0,0,0,0,0,0,1]]*26
+  sdk.get_right_hand_timestamp_ns=None
+  sample=SDKReader(sdk).read()
+  self.assertNotIn('right_hand',sample)
+  m=Monitor(config())
+  x=frame();x['left_hand']=sample['left_hand']
+  hand=m.ingest(x,0)['streams']['left_hand']
+  self.assertTrue(hand['fresh'])
+  self.assertEqual(hand['source_timestamp_ns'],123)
+  self.assertEqual(len(hand['payload']['poses']),26)
+  y=frame(200);y['left_hand']=sample['left_hand']
+  s=m.ingest(y,.3)
+  self.assertFalse(s['streams']['left_hand']['fresh'])
+  self.assertTrue(s['body_capture_ready'])
+  y['left_hand']['poses'].pop()
+  self.assertIsNone(m.ingest(y,.31)['streams']['left_hand']['payload'])
  def test_five_serial_roles_not_array_order(self):
   m=Monitor(config());x=frame();x['motion']['serials'].reverse();s=m.ingest(x,0)
   self.assertTrue(s['five_tracker_capture_ready']);self.assertEqual(set(s['role_poses']),set(ROLES));self.assertFalse(s['robot_output_enabled']);self.assertFalse(s['calibrated'])

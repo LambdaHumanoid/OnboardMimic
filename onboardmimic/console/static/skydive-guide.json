@@ -1,0 +1,12 @@
+{
+  "zh-CN": {
+    "goal": "用左手把桌上的物品放进收纳盒。",
+    "steps": ["走近桌子", "用左手抓取", "放入收纳盒"],
+    "tips": ["先确认目标和收纳盒的位置。", "根据手臂的活动范围调整站位。", "占位画面不能用于判断距离。"]
+  },
+  "en": {
+    "goal": "Use the left hand to move an object from the table into a storage box.",
+    "steps": ["Walk up to the table", "Grasp the object with the left hand", "Place it in the box"],
+    "tips": ["Locate the object and the box first.", "Adjust your stance to stay within reach.", "Do not estimate distance from placeholders."]
+  }
+}

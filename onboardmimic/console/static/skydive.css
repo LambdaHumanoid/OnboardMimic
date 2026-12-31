@@ -1,0 +1,246 @@
+main:has(#workspace:not([hidden]) #skydive-panel:not([hidden])) {min-width:0; max-width:none}
+header .joint-health {position:relative; inset:auto; width:auto; order:1; grid-column:1/-1}
+header .joint-health summary {white-space:nowrap}
+header .joint-health-pop {position:absolute; right:0; width:min(390px,100vw - 32px)}
+header:has(.joint-health) .header-actions {order:2}
+@media(max-width:1260px) {
+  body:not(.mobile) header:has(.joint-health) {display:grid; grid-template-columns:1fr auto; gap:8px}
+  body:not(.mobile) header:has(.joint-health) .platform {grid-row:2; justify-content:flex-start}
+  body:not(.mobile) header .joint-health {grid-area:2/2; justify-self:end}
+}
+@media(max-width:780px) {
+  body:not(.mobile) main:has(header .joint-health) {padding:8px 12px}
+  body:not(.mobile) header:has(.joint-health) {grid-template-columns:minmax(0,1fr)}
+  body:not(.mobile) header:has(.joint-health) .header-actions {grid-row:2; justify-content:space-between}
+  body:not(.mobile) header:has(.joint-health) .danger {white-space:normal; padding:8px}
+  body:not(.mobile) header:has(.joint-health) .platform {grid-row:3; min-width:0; gap:6px}
+  body:not(.mobile) header:has(.joint-health) .platform-field {flex:1}
+  body:not(.mobile) header .joint-health {grid-area:auto; justify-self:stretch}
+  main:has(header .joint-health) nav button {padding-inline:10px}
+}
+#skydive-panel { --mint:#86efcd; --line:#2b4052; }
+#skydive-panel button {font-size:14px; min-height:38px; padding:8px 12px; border-radius:9px; line-height:1.25}
+.sky-line {display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:12px 0}
+.sky-line strong {color:var(--mint); margin-right:auto}
+.sky-line strong.warning {color:#ffbf85}
+.sky-line b {font-size:14px; margin-right:5px}
+.sky-line button[aria-pressed=true],#sky-toggle {background:#20483f; border-color:#438d7d; color:var(--mint)}
+#skydive-panel .sky-steps button[aria-pressed=true] {opacity:1; background:#86efcd; border-color:#86efcd; color:#0b2523; font-weight:700}
+#sky-pin {order:-1; color:#bfdaee; border-color:#415b74; background:#17293a; margin-right:6px}
+#sky-pin:hover {background:#24405a}
+#sky-guide-toggle {background:#162e45; color:#b7ddff; border-color:#3e6584; white-space:nowrap}
+#sky-guide-toggle:hover,#sky-guide-toggle[aria-expanded=true] {background:#224765; border-color:#7fb5df}
+#sky-guide p.sky-tip-grasp {font-size:clamp(18px,2vw,28px); font-weight:800; line-height:1.35; color:#ffd166; text-shadow:0 1px 2px #0008}
+#skydive-panel small {color:#9fb4c7; font-size:12px; display:block}
+.sky-cameras,.sky-deck,.sky-grid {display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr))}
+.sky-cameras {grid-template-columns:repeat(4,minmax(0,1fr))}
+.sky-cameras figure {position:relative; margin:0; width:100%; aspect-ratio:4/3; border-radius:13px; outline:1px solid var(--line); outline-offset:-1px; overflow:hidden; background:#08111b; display:grid; place-items:center; color:#849aaf; font-size:13px}
+.sky-cameras figcaption {position:absolute; left:10px; top:10px; font-size:12px; font-weight:600; color:#e1f0fa; background:#172739db; border-radius:6px; padding:5px 9px}
+.sky-cameras canvas {position:absolute; inset:0; width:100%; height:100%; object-fit:contain}
+.sky-cameras canvas:not([hidden])~span {display:none}
+.sky-deck {grid-template-columns:repeat(4,minmax(0,1fr))}
+.sky-card {background:#101e2b; border:1px solid var(--line); padding:13px; border-radius:13px}
+.sky-card h3 {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px; font-size:15px; margin:0 0 12px; color:#dbeefa}
+.sky-grid {gap:6px}
+.sky-grid button:last-child:nth-child(odd) {grid-column:span 2}
+.sky-grid button:is([data-action$="_open"],[data-action$="_grasp"]) {color:var(--mint); border-color:#326155}
+.sky-card small {font-weight:400}
+html:lang(en) .sky-card h3 small {flex-basis:100%}
+#skydive-panel [hidden],#skydive-panel[hidden],#skydive-tab[hidden],.planner-buttons-column[hidden] {display:none!important}
+#planner-panel .planner-layout:has(.planner-buttons-column[hidden]) {grid-template-columns:1fr}
+body.mobile #workspace:has(#skydive-tab:not([hidden])) nav {display:flex}
+@media(max-width:900px) {
+  .sky-deck {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #skydive-panel button {font-size:13px; padding:7px 3px}
+  .sky-card {padding:8px}
+  .sky-deck,.sky-cameras {gap:6px}
+  .sky-cameras figure {font-size:11px}
+  #skydive-panel .sky-line button {padding-inline:10px}
+  .sky-line strong {font-size:13px}
+  .sky-cameras {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sky-cameras figcaption {font-size:11px; top:5px; left:5px; padding:3px 5px}
+}
+@media(max-width:600px) {
+  .mobile header:has(.joint-health) .platform {min-width:0}
+}
+
+/* The tab strip and the existing safety controls share one row when pinned. */
+html.sky-locked, .sky-locked body {overflow:hidden; overscroll-behavior-y:none}
+.sky-locked body main:has(#skydive-panel:not([hidden])) {
+  --g:clamp(6px,1vh,12px);
+  display:grid; height:100vh; height:100dvh; padding:var(--g) max(12px,1vw);
+  gap:var(--g); grid-template-columns:auto minmax(0,1fr) auto auto;
+  grid-template-rows:auto auto minmax(0,1fr);
+}
+.sky-locked #workspace:not([hidden]) {display:contents}
+.sky-locked #workspace nav {
+  grid-area:1/2; margin:0; padding:0; gap:4px; border:0; place-self:center;
+}
+.sky-locked nav button {padding:8px 12px; font-size:15px}
+.sky-locked body main header {display:contents}
+.sky-locked body main header .brand {grid-area:1/1; align-self:center}
+.sky-locked header h1 {margin:0; font-size:clamp(17px,1.5vw,22px); white-space:nowrap}
+.sky-locked header .version-badge {display:inline-block}
+.sky-locked body main header .joint-health {grid-area:1/3; align-self:center}
+.sky-locked body main header .header-actions {grid-area:1/4; align-self:center}
+@media(max-width:940px) {
+  .sky-locked header h1 {font-size:15px}
+  .sky-locked header .version-badge {display:table; margin:2px 0 0; font-size:10px; padding:1px 5px}
+  .sky-locked #workspace nav button {font-size:13px; padding-inline:7px}
+  .sky-locked header .joint-health summary {font-size:12px; padding-inline:8px}
+}
+.sky-locked header :is(.team-link,.brand-line,.platform,.language-voice),.sky-locked .startup .steps,
+.sky-locked .startup p:not(#wbc-protection),.sky-locked main > :is(#lab-embed-region,footer) {display:none}
+.sky-locked main .startup {
+  grid-area:2/1/3/-1; display:flex; align-items:center; flex-wrap:wrap; gap:2px 16px;
+  padding:4px 10px; border-radius:8px; max-height:4.8em; overflow:auto;
+}
+.sky-locked .startup :is(.status-row,#wbc-protection,#message) {
+  margin:0; min-height:0; font-size:12px; line-height:1.4; overflow-wrap:anywhere;
+}
+.sky-locked .status-row {gap:16px}
+.sky-locked #skydive-panel:not([hidden]) {
+  grid-area:3/1/4/-1; display:grid; gap:var(--g); min-height:0;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-areas:"steps tools" "cameras cameras" "deck deck";
+}
+.sky-locked .sky-tools {grid-area:tools; justify-content:flex-end}
+.sky-locked .sky-steps {grid-area:steps}
+.sky-locked .sky-line {margin:0; gap:6px}
+.sky-locked .sky-line strong {font-size:14px; overflow-wrap:anywhere; max-width:30vw}
+.sky-locked #skydive-panel button {
+  font-size:clamp(12px,1vw,15px); min-height:clamp(32px,4.6vh,44px); padding:4px 8px;
+}
+.sky-locked #skydive-panel .sky-line button {padding-inline:12px}
+.sky-locked .sky-cameras {
+  grid-area:cameras; display:flex; align-items:center; justify-content:center;
+  min-height:0; gap:var(--g); container-type:size;
+}
+.sky-locked .sky-cameras figure {
+  width:calc((100% - 3 * var(--g)) / 4); max-height:100%;
+  max-width:calc(100cqh * 4 / 3); min-height:0;
+}
+.sky-locked .sky-deck {
+  grid-area:deck; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--g);
+}
+.sky-locked .sky-card {padding:var(--g); border-radius:10px}
+.sky-locked .sky-card h3 {font-size:14px; margin-bottom:var(--g)}
+.sky-locked .sky-grid {gap:5px}
+@media(min-width:1120px) {
+  .sky-locked .sky-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .sky-locked .sky-grid button:is([data-action^="turn_"],[data-action$="_open"],[data-action$="_grasp"]) {grid-column:span 2}
+  .sky-locked .sky-grid button:last-child:nth-child(odd) {grid-column:1/-1}
+  .sky-locked #skydive-panel .sky-grid button {padding-inline:2px}
+}
+@media(max-width:1119px) {
+  .sky-locked .sky-line strong {max-width:21vw}
+  .sky-locked #skydive-panel .sky-line button {padding-inline:6px}
+  .sky-locked #skydive-panel .sky-grid button {padding-inline:2px}
+  .sky-locked .sky-grid {gap:4px}
+}
+
+/* Each camera occupies one row. Keep its color and depth at the same scale. */
+@media(min-width:1000px) and (min-height:620px) and (max-aspect-ratio:9/4) {
+  html #workspace #skydive-panel:not([hidden]) {
+    --controls:432px;
+    --g:clamp(6px,1vh,12px);
+    display:grid; gap:var(--g);
+    grid-template-columns:minmax(0,2fr) minmax(var(--controls),1fr);
+    grid-template-rows:auto auto 1fr;
+    grid-template-areas:"cameras tools" "cameras steps" "cameras deck";
+  }
+  /* Use the actual space below the status bar, including when its text wraps. */
+  .sky-locked #workspace #skydive-panel:not([hidden]) {
+    container-type:size;
+    grid-template-columns:auto minmax(var(--controls),1fr);
+    grid-template-rows:auto auto minmax(0,1fr);
+  }
+  #skydive-panel .sky-cameras {
+    grid-area:cameras; display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+    align-content:center; align-items:center; gap:var(--g);
+  }
+  .sky-locked .sky-cameras {
+    width:min(70cqw, calc(100cqw - var(--controls) - var(--g)),
+              calc((100cqh - var(--g)) * 4 / 3 + var(--g)));
+  }
+  .sky-locked .sky-cameras figure {width:100%; max-width:none; max-height:none}
+  #skydive-panel .sky-line {margin:0; gap:6px; flex-wrap:nowrap}
+  #skydive-panel .sky-tools {grid-area:tools}
+  #skydive-panel .sky-line strong {
+    flex:1; min-width:0; max-height:3em; overflow:auto; text-align:center;
+    font-size:14px; line-height:1.3; overflow-wrap:anywhere;
+  }
+  #skydive-panel .sky-line button {padding-inline:10px; white-space:nowrap}
+  #skydive-panel .sky-steps {
+    grid-area:steps; padding:var(--g); border-radius:10px;
+    background:#101e2b; border:1px solid var(--line);
+  }
+  .sky-steps b {white-space:nowrap}
+  #sky-size {margin-left:auto; text-align:right; text-wrap:balance}
+  #skydive-panel .sky-deck {
+    grid-area:deck; gap:var(--g); min-height:0;
+    grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(2,1fr);
+  }
+  #skydive-panel .sky-card {
+    display:grid; grid-template-rows:auto minmax(0,1fr); min-height:0;
+    padding:var(--g); border-radius:10px;
+  }
+  #skydive-panel .sky-card h3 {margin-bottom:var(--g); font-size:14px}
+  #skydive-panel .sky-card small {font-size:11px}
+  #skydive-panel .sky-grid {grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:1fr; min-height:0}
+  #skydive-panel .sky-grid button:is([data-action^="turn_"],[data-action$="_open"],[data-action$="_grasp"]) {
+    grid-column:auto;
+  }
+  .sky-locked #skydive-panel .sky-grid button {min-height:0; padding:2px 4px}
+}
+#skydive-panel button[data-action="walk_forward"],
+#skydive-panel button[data-action="walk_backward"] {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#skydive-panel button[data-action].sky-held {
+  color: white;
+  background: #167268;
+}
+
+/* Keep the cameras, status, and emergency stop in place while reading. */
+.sky-deck {position:relative}
+#sky-guide:not([hidden]) ~ .sky-card {visibility:hidden}
+#sky-guide {
+  position:absolute; inset:0; overflow:auto; overscroll-behavior:contain;
+  padding:clamp(14px,1.45vw,28px); border:1px solid #35516b;
+  border-radius:13px; background:#101e2b; text-align:left;
+}
+#sky-guide .sky-guide-title {font-weight:600; color:var(--mint)}
+#sky-goal {font-size:clamp(17px,1.25vw,22px); line-height:1.5; margin:16px 0 10px; text-wrap:balance}
+#sky-guide ol {margin:16px 0; padding-left:1.6em; font-size:15px; line-height:2}
+#sky-guide li {padding-left:5px}
+#sky-guide li::marker {color:var(--mint); font-weight:600}
+#sky-guide p {margin:3px 0 0; font-size:14px; line-height:1.6; color:#bdd0e0}
+@media(max-height:740px) {
+  #sky-guide p {font-size:13px; line-height:1.5}
+}
+@media(min-width:1000px) and (min-height:620px) and (max-aspect-ratio:9/4) {
+  #skydive-panel .sky-tools:has(#sky-guide-toggle) strong {max-height:none; text-wrap:balance}
+  #skydive-panel .sky-tools:has(#sky-guide-toggle) button {padding-inline:7px}
+}
+@media(max-width:999px), (max-height:619px), (min-aspect-ratio:9/4) {
+  .sky-locked #sky-guide {padding:10px}
+  .sky-locked #sky-guide ol {display:flex; flex-wrap:wrap; gap:0 3em; margin:4px 0; font-size:13px}
+  .sky-locked #sky-goal {margin:4px 0 8px; font-size:16px}
+  .sky-locked #sky-guide p {font-size:13px; line-height:1.45}
+  .sky-locked #skydive-panel:has(#sky-guide-toggle) .sky-line {gap:4px}
+  .sky-locked #skydive-panel:has(#sky-guide-toggle) .sky-line button {padding-inline:6px}
+}
+@media(max-width:759px), (max-height:499px) {
+  #skydive-panel:has(#sky-guide-toggle) .sky-tools strong {flex-basis:100%}
+  #sky-guide-toggle {margin-right:auto}
+  #skydive-panel:has(#sky-guide:not([hidden])) {display:flex; flex-direction:column}
+  #skydive-panel:has(#sky-guide:not([hidden])) .sky-tools {order:-2}
+  .sky-deck:has(#sky-guide:not([hidden])) {order:-1}
+  #sky-guide:not([hidden]) ~ .sky-card {display:none}
+  #sky-guide {position:static; grid-column:1/-1}
+}

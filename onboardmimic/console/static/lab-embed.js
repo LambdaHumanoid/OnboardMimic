@@ -8,11 +8,29 @@
   const retry = document.getElementById('lab-embed-retry');
   const open = document.getElementById('lab-embed-open');
   const container = document.getElementById('lab-embed-container');
+  let unsupported = null;
   let busy = false, frame = null, timer = null, languageObserver = null, messageHandler = null;
   region.hidden = false;
   const show = (heading, text) => {
     placeholder.hidden = false; title.textContent = heading; detail.textContent = text;
+    if (unsupported) paintUnsupported();
   };
+  function paintUnsupported() {
+    if (!unsupported) return;
+    const english=document.documentElement.lang==='en';
+    placeholder.hidden=false;container.hidden=true;retry.hidden=true;open.hidden=true;
+    title.textContent=(unsupported.backend_label||'WBC')+(english?' does not currently support recording or replay':' 目前不支持数采与回放');
+    const names=(unsupported.supported_wbcs||[]).map(w=>(w.label||w.id)+(w.versions?.length?' ('+w.versions.map(v=>v.label||v.id).join(' / ')+')':'')).join('、');
+    detail.textContent=(english?'Currently supported WBCs and versions: ':'目前支持的 WBC 和版本：')+names;
+  }
+  window.onboardMimicLabEmbed={update(status){
+    if(!status.lab)return;
+    const previous=unsupported;
+    unsupported=status.lab.recording_supported===false&&status.lab.replay_supported===false?status.lab:null;
+    if(unsupported)paintUnsupported();
+    else if(previous){container.hidden=false;retry.hidden=false;connect()}
+  }};
+  new MutationObserver(()=>{if(unsupported)paintUnsupported()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   async function connect() {
     if (busy) return;
     busy = true; retry.disabled = true; clearInterval(timer);
@@ -50,7 +68,8 @@
         const m = event.data;
         if (frame !== current || event.source !== current.contentWindow || event.origin !== url.origin ||
             !m || m.type !== 'onboardmimic.lab.ready' || m.version !== 1 || m.nonce !== nonce) return;
-        lastReady = Date.now(); placeholder.hidden = true; current.hidden = false;
+        lastReady = Date.now(); placeholder.hidden = !!(!unsupported); current.hidden = !!unsupported;
+        if(unsupported)paintUnsupported();
       };
       window.addEventListener('message', messageHandler);
       current.addEventListener('load', () => {

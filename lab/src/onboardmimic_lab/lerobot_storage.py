@@ -1,4 +1,5 @@
 """LeRobot v2.1 layout and atomic episode publication; only numeric/video data."""
+from contextlib import ExitStack
 import json
 from pathlib import Path
 import os
@@ -15,11 +16,16 @@ def entries(root):
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
+def catalog(root):
+    return entries(root)+entries(Path(root)/'anchor1')
+
+
 def find(path):
     path=Path(path)
     if path.parent.name!='episodes':return None
-    for entry in entries(path.parent.parent):
-        if entry.get('om',{}).get('id')==path.name:return path.parent.parent,entry
+    for root in (path.parent.parent, path.parent.parent/'anchor1'):
+        for entry in entries(root):
+            if entry.get('om',{}).get('id')==path.name:return root,entry
     return None
 
 
@@ -41,24 +47,14 @@ def features(table, names):
         if pa.types.is_list(kind) or pa.types.is_fixed_size_list(kind):
             shape=[len(table[field.name][0].as_py())];kind=kind.value_type
         dtype='bool' if pa.types.is_boolean(kind) else 'int64' if pa.types.is_integer(kind) else 'float32'
+        if field.name in ('observation.feedback_v1.receive_age_ms','observation.feedback_v1.inference_time_s'):
+            dtype='float64'
         result[field.name]=dict(dtype=dtype,shape=shape,names=None)
-    result['observation.state']['names']=names+['gravity_x','gravity_y','gravity_z']
+    result['observation.state']['names']=names if result['observation.state']['shape']==[29] else names+['gravity_x','gravity_y','gravity_z']
     result['action']['names']=['motion_token_'+str(i) for i in range(64)]
     result[VIDEO_KEY]=dict(dtype='video',shape=[480,640,3],names=['height','width','channels'],
         info={'video.fps':50.0,'video.codec':'h264','video.pix_fmt':'yuv420p',
               'video.is_depth_map':False,'has_audio':False})
-    return result
-
-
-def stats(table, image_stats):
-    import numpy as np
-    result={}
-    for name in table.column_names:
-        value=np.asarray(table[name].to_pylist(),dtype=np.float64)
-        if value.ndim==1:value=value[:,None]
-        result[name]=dict(min=value.min(axis=0).tolist(),max=value.max(axis=0).tolist(),
-            mean=value.mean(axis=0).tolist(),std=value.std(axis=0).tolist(),count=[len(value)])
-    result[VIDEO_KEY]=image_stats
     return result
 
 
@@ -76,27 +72,58 @@ def publish(root, staging, metadata, image_stats):
     task=metadata['task']
     if task not in tasks:tasks.append(task)
     task_index=tasks.index(task)
-    data=pq.read_table(staging/'data.parquet').to_pylist()
-    for i,row in enumerate(data):
-        row.pop('task',None)
-        row.update(timestamp=np.float32(i/50).item(),frame_index=i,episode_index=index,index=offset+i,task_index=task_index)
-    table=pa.Table.from_pylist(data)
-    spec=features(table,metadata['body_joint_order'])
-    # Explicit float32 schema, rather than JSON-list inferred double precision.
-    arrays=[]
-    for field in table.schema:
-        ft=spec[field.name];typ={'float32':pa.float32(),'int64':pa.int64(),'bool':pa.bool_()}[ft['dtype']]
-        if isinstance(data[0][field.name],list):typ=pa.list_(typ)
-        arrays.append(pa.array([r[field.name] for r in data],type=typ))
-    table=pa.Table.from_arrays(arrays,names=table.column_names)
-    pq.write_table(table,staging/'data.parquet',compression='zstd')
+    # Keep large decoder histories in Arrow. Only one batch is expanded for statistics.
+    source=staging/'data.parquet'
+    converted=staging/'indexed.parquet'
+    count=0
+    moments={}
+    with pq.ParquetFile(source) as reader, ExitStack() as stack:
+        for batch in reader.iter_batches(batch_size=128):
+            columns={name:batch.column(name) for name in batch.schema.names if name!='task'}
+            frames=np.arange(count,count+len(batch),dtype=np.int64)
+            columns.update(timestamp=pa.array((frames/50).astype(np.float32)),frame_index=pa.array(frames),
+                episode_index=pa.array(np.full_like(frames,index)),index=pa.array(frames+offset),
+                task_index=pa.array(np.full_like(frames,task_index)))
+            if not count:
+                spec=features(pa.table(columns),metadata['body_joint_order'])
+            for name,col in columns.items():
+                ft=spec[name]
+                typ={'float64':pa.float64(),'float32':pa.float32(),'int64':pa.int64(),'bool':pa.bool_()}[ft['dtype']]
+                if pa.types.is_list(col.type) or pa.types.is_fixed_size_list(col.type):
+                    col=col.cast(pa.list_(typ))
+                    if not np.all(col.value_lengths().to_numpy()==ft['shape'][0]):
+                        raise ValueError('Inconsistent vector width: '+name)
+                    flat=col.flatten()
+                else:
+                    flat=col=col.cast(typ)
+                columns[name]=col
+                values=flat.to_numpy(zero_copy_only=False).astype(np.float64).reshape(len(batch),-1)
+                mean=values.mean(axis=0)
+                m2=((values-mean)**2).sum(axis=0)
+                lo,hi=values.min(axis=0),values.max(axis=0)
+                if count:
+                    prev,acc,minimum,maximum=moments[name]
+                    delta=mean-prev
+                    m2+=acc+delta**2*(count*len(batch)/(count+len(batch)))
+                    mean=prev+delta*(len(batch)/(count+len(batch)))
+                    lo,hi=np.minimum(lo,minimum),np.maximum(hi,maximum)
+                moments[name]=(mean,m2,lo,hi)
+            table=pa.table(columns)
+            if not count:
+                writer=stack.enter_context(pq.ParquetWriter(converted,table.schema,compression='zstd'))
+            writer.write_table(table)
+            count+=len(batch)
+    if not count:raise ValueError('Empty episode')
+    converted.replace(source)
+    episode_stats={name:dict(min=lo.tolist(),max=hi.tolist(),mean=mean.tolist(),
+                   std=np.sqrt(m2/count).tolist(),count=[count]) for name,(mean,m2,lo,hi) in moments.items()}
+    episode_stats[VIDEO_KEY]=image_stats
     if previous and previous[0]['om']['features']!=spec:raise ValueError('LeRobot dataset feature layout changed; use a new dataset root')
     paths={'data.parquet':DATA_PATH.format(episode_chunk=index//1000,episode_index=index),
            'ego_view.mp4':VIDEO_PATH.format(episode_chunk=index//1000,episode_index=index,video_key=VIDEO_KEY)}
-    episode_stats=stats(table,image_stats)
     metadata=dict(metadata,paths=paths,features=spec,stats=episode_stats,
         files={name:digest(staging/name) for name in paths})
-    row=dict(episode_index=index,tasks=[task],length=len(data),om=metadata)
+    row=dict(episode_index=index,tasks=[task],length=count,om=metadata)
     for name,relative in paths.items():
         target=root/relative;target.parent.mkdir(parents=True,exist_ok=True)
         # An uncommitted file from an interrupted save may exist at this next index.
@@ -144,11 +171,11 @@ def write_metadata(root, all_entries):
         finally:os.close(fd)
 
 
-def recover(root):
+def recover(root, *, lock_root=None):
     import fcntl
     root=Path(root)
     if not (root/'meta').exists():return
-    with (root/'.export.lock').open('a') as lock:
+    with (Path(lock_root or root)/'.export.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         committed=entries(root)
         expected={relative for entry in committed for relative in entry['om']['paths'].values()}

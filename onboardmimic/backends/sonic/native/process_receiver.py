@@ -12,21 +12,31 @@ EVIDENCE_KEYS = ('timestamp_monotonic_ns', 'reference_evidence', 'contract_sha25
                  'session_id', 'index', 'output_commit', 'replay', 'native_mode', 'token_source')
 
 
-def _worker(endpoint, ports, export_spec):
+def execution_evidence(sample):
+    if sample is None:
+        return None
+    value = {k:sample[k] for k in EVIDENCE_KEYS}
+    if (value['replay'] or {}).get('scheduled_frame') and 'motion_token' in sample.get('reference', {}):
+        value['reference'] = dict(motion_token=sample['reference']['motion_token'])
+    return value
+
+
+def _worker(endpoint, ports, export_spec, join_type):
     # This spawned process handles owned JSON trees and bounded containers.
     # Reference counting still releases them immediately. Keep automatic cyclic
     # heap scans off the receipt deadline; audit/publication have their own GC.
     # Never apply this policy to the shared control runtime or plain Receiver.
     was_enabled=gc.isenabled()
     gc.disable()
-    try:_receive(endpoint,ports,export_spec)
+    try:_receive(endpoint,ports,export_spec,join_type)
     finally:
         endpoint.close()
         if was_enabled:gc.enable()
 
 
-def _receive(endpoint, ports, export_spec):
+def _receive(endpoint, ports, export_spec, join_type):
     receiver = Receiver(*ports, export_spec=export_spec, isolate_audit=True)
+    receiver.join = join_type()
     endpoint.setblocking(False)
     previous = None
     last_sent = 0.
@@ -41,7 +51,7 @@ def _receive(endpoint, ports, export_spec):
             return
         value = dict(diagnostics=dict(receiver.diagnostics), ipc_sent_ns=time.monotonic_ns(), sessions=j.sessions, generation=j.generation,
                      writer_generation=j.writer_generation, failed=j.failed,
-                     receiver_error=receiver.error, last=None if j.last is None else {k:j.last[k] for k in EVIDENCE_KEYS})
+                     receiver_error=receiver.error, last=execution_evidence(j.last))
         if j.spec is not exported:
             value['spec'] = j.spec
         payload = json.dumps(value, allow_nan=False, separators=(',', ':')).encode()
@@ -72,7 +82,7 @@ class ProcessReceiver(Receiver):
         parent, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         parent.settimeout(.05)
         process = multiprocessing.get_context('spawn').Process(
-            target=_worker, args=(child, self.ports, self.export_spec), daemon=False)
+            target=_worker, args=(child, self.ports, self.export_spec, type(self.join)), daemon=False)
         self.process = process
         try:
             process.start()

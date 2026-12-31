@@ -24,7 +24,7 @@ def finish_export(path, exporter=export_episode):
         cleanup(path)
         return
     initial = episode_manifest(path)
-    if initial.get('controller_spec', {}).get('schema_version') == 2 and initial['controller_spec'].get('backend_id')=='sonic':
+    if initial.get('controller_spec', {}).get('schema_version') == 2 and initial['controller_spec'].get('backend_id') in ('sonic','anchor1'):
         from .lerobot_dataset import export
         export(path)
         return
@@ -57,6 +57,7 @@ class ExportJobs:
         self.root = Path(root); self.capture_busy = capture_busy; self.exporter = exporter
         from .lerobot_storage import recover
         recover(self.root)
+        recover(self.root/'anchor1',lock_root=self.root)
         self.lock = threading.RLock(); self.stop = threading.Event(); self.jobs = {}; self.process = None
         for path in sorted((self.root/'episodes').iterdir()):
             if not path.is_dir() or not ((path/'manifest.json').exists() or (path/'episode.json').exists()): continue

@@ -2,6 +2,8 @@
 
 [English](DEPLOYMENT.md) · 简体中文
 
+本页介绍 SONIC。使用 Anchor 1 或同时安装两个控制器，请参阅 [Anchor 1 安装与控制](../onboardmimic/backends/anchor1/README.md)、[数采与回放](../lab/README.md#anchor-1)和 [SkyDive](SKYDIVE.md)。
+
 **安装 → 配置通信 → 打开页面 → 连接服务 → 准备姿态 → 启动 SONIC。**
 
 目标配置：G1 29-DOF 身体、Orin NX 16 GB、JetPack 5 / L4T 35.3.1、CUDA 11.4、TensorRT 8.5.2。以下命令均以机器人普通用户在 `OnboardMimic` 根目录执行，除非另有说明。

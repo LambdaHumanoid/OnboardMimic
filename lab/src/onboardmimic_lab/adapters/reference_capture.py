@@ -13,10 +13,12 @@ TOPIC = b'oml/controller/v1'
 
 def ready(status, spec):
     evidence = status.get('lab', {})
-    native_consumption = (spec.get('schema_version') == 2 and spec.get('backend_id') == 'sonic'
+    native_consumption = (spec.get('schema_version') == 2 and spec.get('backend_id') in ('sonic','anchor1')
                           and spec.get('recording_policy') == 'actual_decoder_consumption')
     mode_allowed = native_consumption or (not status.get('mode_switch_pending')
                                           and status.get('input_mode') in spec['record_modes'])
+    if spec.get('backend_id')=='anchor1':
+        mode_allowed = status.get('backend')=='anchor1' and status.get('input_mode') in spec['record_modes']
     return (status.get('state') == 'active' and mode_allowed
             and evidence.get('record_ready') is True
             and evidence.get('contract_sha256') == fingerprint(spec)
@@ -70,11 +72,11 @@ class ReferenceCapture:
         from .capture import load_spec
         spec = load_spec(config)
         if not ready(status, spec): raise ValueError('runtime has not confirmed recording readiness for this contract')
-        if spec.get('schema_version')==2 and spec.get('backend_id')=='sonic':
+        if spec.get('schema_version')==2 and spec.get('backend_id') in ('sonic','anchor1'):
             from importlib.util import find_spec
             if any(find_spec(name) is None for name in ('av','pyarrow','numpy')):
                 raise ValueError('LeRobot export dependencies are not installed')
-        return dict(controller_spec=spec, source=('sonic_decoder' if spec.get('recording_policy') == 'actual_decoder_consumption' else status['input_mode']), session_id=status['lab']['session_id'])
+        return dict(controller_spec=spec, source=(spec['backend_id']+'_decoder' if spec.get('recording_policy') == 'actual_decoder_consumption' else status['input_mode']), session_id=status['lab']['session_id'])
 
     # Called with the lifecycle owner as first argument, like SonicCapture.record.
     @staticmethod
@@ -166,7 +168,9 @@ class ReferenceCapture:
                         owner.recording_started(now)
                     elif now-begin > 15: raise ValueError('等待数据源超时 / Waiting for sources timed out: '+', '.join(k for k in ('controller','camera') if now-seen.get(k,-1e20)>.5))
                 elif not fresh: raise ValueError('数据源失联 / Stream lost freshness: '+', '.join(k for k in ('controller','camera') if now-seen.get(k,-1e20)>.5))
-                with owner.lock: owner.counts = dict(raw.manifest['counts'])
+                # Only this worker publishes counts during capture. Replace the
+                # snapshot atomically without waiting for UI or command locks.
+                owner.counts = dict(raw.manifest['counts'])
             monitor.check()
             if started is None: raise ValueError('采集尚未开始，缺少数据源 / Capture stopped while waiting for: '+', '.join(k for k in ('controller','camera') if time.monotonic()-seen.get(k,-1e20)>.5))
         finally:

@@ -1,4 +1,4 @@
-"""Collector-owned recording lifecycle and explicitly enabled PICO shortcuts."""
+"""Collector-owned recording lifecycle and WBC-specific PICO shortcuts."""
 import fcntl
 import json
 import shutil
@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .dataset import write_json
 from .adapters.capture import capture_adapter
-from .tasks import Tasks, identity, episode_numbers, reserve_episode
+from .tasks import Tasks, identity, StatusCatalog, reserve_episode
 
 
 def load_config(path):
@@ -39,6 +39,7 @@ class Collector:
             raise ValueError("another collector owns this dataset root")
         self.lock = threading.RLock()
         self.tasks = Tasks(self.root)
+        self.catalog = StatusCatalog(self.tasks)
         self.task_id = None
         selection = self.root/'selected-task.json'
         if selection.exists():
@@ -52,7 +53,7 @@ class Collector:
         self.counts, self.started = {}, None
         self.incidents = None
         self.camera = None
-        if worker is None and self.adapter.id in ('reference-v1', 'sonic-native-v2'):
+        if worker is None and self.adapter.id in ('reference-v1', 'native-v2', 'sonic-native-v2'):
             from .camera_ingress import CameraIngress
             self.camera = CameraIngress(config['camera_port'])
         # Recovered unfinished captures are never silently accepted for training.
@@ -93,21 +94,18 @@ class Collector:
 
     def status(self):
         with self.lock:
-            numbers = episode_numbers(self.root)
-            pending = []
-            for d in sorted((self.root/"pending").iterdir()):
-                if d.is_dir() and (d/"manifest.json").exists():
-                    m = json.loads((d/"manifest.json").read_text())
-                    pending.append(dict(id=d.name, status=m["status"], task=m.get("task", ""), episode_index=numbers.get(d.name,{}).get('index')))
-            return dict(enabled=True, capture_adapter=self.adapter.id, state=self.state, error=self.error, episode_id=self.episode_id,
-                        controllers=self.controllers.status(),
-                        discontinuities=self.incidents.snapshot() if self.incidents else dict(count=0,recent=[]),
-                        counts=dict(self.counts), pending=pending, exports=self.exports.status(), tasks=self.tasks.list(), task_id=self.task_id,
-                        episode_index=numbers.get(self.episode_id,{}).get('index'),
-                        camera=self.camera.status() if self.camera else dict(ready=False, error='not_monitored'),
-                        elapsed_s=round(time.monotonic()-self.started, 1) if self.started else 0)
+            result = dict(enabled=True, capture_adapter=self.adapter.id, state=self.state,
+                          error=self.error, episode_id=self.episode_id, task_id=self.task_id,
+                          controllers=self.controllers.status(), counts=dict(self.counts),
+                          elapsed_s=round(time.monotonic()-self.started, 1) if self.started else 0)
+            incidents = self.incidents
+        result.update(self.catalog.snapshot(result['episode_id']))
+        result.update(exports=self.exports.status(),
+                      discontinuities=incidents.snapshot() if incidents else dict(count=0,recent=[]),
+                      camera=self.camera.status() if self.camera else dict(ready=False, error='not_monitored'))
+        return result
 
-    def command(self, request):
+    def command(self, request, *, reply=True):
         action = request.get("action")
         with self.lock:
             if action == 'controller_input':
@@ -117,7 +115,7 @@ class Collector:
             elif action == 'controller_target':
                 self.controllers.configure_target(request)
             elif action == "start":
-                if self.state not in ("idle", "saved", "discarded") or self.status()["pending"]:
+                if self.state not in ("idle", "saved", "discarded") or any((self.root/'pending').glob('*/manifest.json')):
                     raise ValueError("save/discard the pending episode before starting another")
                 person = request.get('collector_name', '')
                 if not isinstance(person, str) or len(person) > 100:
@@ -177,6 +175,7 @@ class Collector:
                 self.state, self.started = "discarded", None
             else:
                 raise ValueError("unknown collection action")
+        if reply:
             return self.status()
 
     def _run(self, metadata):

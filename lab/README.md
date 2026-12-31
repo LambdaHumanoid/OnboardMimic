@@ -6,6 +6,15 @@ Lab 是与 OnboardMimic 通过协议交互的独立数采和回放服务，源�
 
 网页和 Collector 仍为独立进程，OnboardMimic 通过 iframe 嵌入 Lab，将录制和视频处理与控制进程分开。`onboardmimic_lab` 包名和服务名保留；废弃命令与旧格式入口已移除。
 
+## Anchor 1
+
+安装时选 `--wbc anchor1` 或 `--wbc both`，保留默认的 Lab 服务。将一路 MPEG-TS 视频转发至机器人 UDP 18554。启动 Anchor 1 并等待相机与真机状态就绪，在 Lab 选择或新建任务，点击开始数采。右手柄 A 默认启停当前任务的数采，左手柄 X 可在 Planner 与 Pose 之间切换，无需数采。Planner、Pose 和 SkyDive 可在同一条 episode 内切换，模式切换仍遵循 OM 的站稳和追踪检查。切换 WBC 前先结束录制。
+
+Lab 将数据写入数据根目录下独立的 `anchor1/{data,videos,meta}`，使用 LeRobot v2.1 和 `anchor1_feedback_v1`。在回放页可预览视频，也可用匹配的 Anchor 1 模型和配置[真机回放本体动作](docs/replay-console.md)。SkyDive 的四路预览和末端指令不在本次录制范围内。
+
+- `action` 为实际送入 Decoder 的 64 维 Token，`observation.state` 为按 G1 硬件顺序排列的 29 个实测关节角。另存关节速度、估计力矩、双 IMU、327 维 Encoder 输入、1319 维 Decoder 输入、反馈误差与受保护目标。
+- `source.input_mode` 的 0、1、2 分别代表 Planner、Pose、SkyDive。视频和数据集按 50 Hz 编号，`source.robot_monotonic_ns` 与 `source.commit_ns` 保留实际时序。只接收匹配保护桥发布回执的推理帧。回执表示指令已提交，电机是否到位需查看实测状态。
+
 ## 一键安装 OM + Lab
 
 机器人部署使用 [JP5 安装向导](../docs/PREBUILT_zh.md)或 [JP6 安装向导](../docs/JETPACK6.md)，默认一起安装 OM 与 Lab。向导负责独立环境、后台服务、网页嵌入与数采/回放配置；参数见[统一安装说明](#v020-部署配置准备)。
@@ -27,9 +36,9 @@ python scripts/check_oml_execution.py
 
 ## 能力与边界
 
-- 采集时核验实际消费与受保护输出，最终保存 motion token、身体 state、视频和元数据，录制与 Planner/Pose/回放模式无关，支持录制中切换输入模式；[模式无关录制](../docs/SONIC_MODE_INDEPENDENT_RECORDING.md)。
+- 采集时核验实际消费与受保护输出，最终保存 motion token、身体 state、视频和元数据，同一条录制可跨 Planner、Pose 及 Anchor 1 的 SkyDive 模式；[模式无关录制](../docs/SONIC_MODE_INDEPENDENT_RECORDING.md)。
 - 同时录制 GoPro 视频与机器人数据，两类数据源就绪后开始计时，保存后生成连续片段回放计划；[采集流程](docs/collection.md)。
-- 真机执行交给 OnboardMimic，使用实时反馈和现有控制权；正常结束或停止返回 Planner，执行故障走保护退出；[回放接口](../docs/SONIC_REFERENCE_REPLAY.md)。
+- 真机执行交给 OnboardMimic，使用实时反馈和现有控制权；正常结束或停止返回 Planner，执行故障走保护退出；[真机回放](docs/replay-console.md)。
 - [网页嵌入](docs/embedding.md)和独立 Collector 的职责不变。
 
 ## 部署
@@ -69,7 +78,11 @@ PYTHONPATH=lab/src:lab/tests python -m unittest discover -s lab/tests -q
 当前文档入口见 [索引](docs/README.md)。
 
 
-## v0.2.0 部署配置准备
+<a id="v020-部署配置准备"></a>
+
+## 部署配置
+
+使用 Anchor 1 时，请按[对应平台的安装命令](../onboardmimic/backends/anchor1/README.md)选择 `--wbc anchor1` 或 `--wbc both`。以下命令默认选择 SONIC。
 
 新安装通过统一向导同时安装 OM 与 Lab，默认启用数采、视频接收和真机回放配置。
 在对应平台安装包根目录执行：
@@ -86,14 +99,14 @@ bash install_scripts/install_jp6.sh --origin http://ROBOT_IP:8769
 向导安装独立 `.lab-venv`、capture 依赖和 FFmpeg，配置 Collector、Lab 网页、OM iframe、
 真实执行反馈及回放接口，并为运行时与保护桥配置同一个保护端点。数据目录默认是
 `~/.local/share/onboardmimic-lab/data`。OM 与 Lab 保持独立服务和环境，通过 HTTP 与遥测通信。
-完成后只启动空闲后台；机器人连接、准备姿态和 SONIC 启动由现场操作。
+完成后只启动空闲后台；机器人连接、准备姿态和控制器启动由现场操作。
 
 - `--no-lab`：新安装仅配置 OM。
 - `--access local`：OM/Lab 网页均仅监听本机，使用向导给出的 SSH 命令同时转发 8769、8773。
 - `--access lan --origin http://ROBOT_IP:8769`：指定浏览器访问的 OM 地址；Lab 自动使用同一主机的 8773 端口。省略 `--origin` 时选择检测到的首个局域网地址，多网卡机器建议显式指定。
 - JP5 `--install-only`：安装并验证 OM、安装 Lab 环境，不改服务；随后用 `--configure-only` 完成配置。两阶段均可指定 `--no-lab`。
 
-将相机视频转发至机器人 UDP 18554。首次启动 SONIC 后自动生成真实 controller_spec，
+将相机视频转发至机器人 UDP 18554。首次启动所选 WBC 后自动生成真实 controller_spec，
 新鲜视频和策略执行反馈齐全后，页面允许开始采集。
 
 已有部署先停止控制、回放、采集、数据处理及相关后台。向导会检查配置冲突，保留已有

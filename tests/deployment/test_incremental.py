@@ -62,6 +62,8 @@ class DeployTests(unittest.TestCase):
 
     def test_scope_and_shared_native_header(self):
         for changes,services,native in [
+            ({'onboardmimic/inputs/pico/static/pico-skeleton.js':'new'},{'console'},set()),
+            ({'onboardmimic/inputs/pico/receiver.py':'new'},set(UNITS),set()),
             ({'lab/src/onboardmimic_lab/static/replay.js':'new'},set(),set()),
             ({'lab/docs/collection.md':'documentation only'},set(),set()),
             ({'lab/src/onboardmimic_lab/console.py':'new'},{'lab_console'},set()),
@@ -88,6 +90,15 @@ class DeployTests(unittest.TestCase):
         with self.assertRaises(ValueError):guard(plan,dict(execution=dict(state='completed')),dict(state='recording'))
         guard(plan,dict(state='active',pids=[123],execution=dict(state='completed')),dict(state='idle'))
 
+    def test_wbc_without_replay_can_deploy_only_with_explicit_capability(self):
+        plan=dict(requires_replay_idle=True,requires_capture_idle=True,requires_control_stopped=True)
+        control=dict(state='stopped',pids=[],lab=dict(replay_supported=False),
+                     protection_executor=dict(fresh=True,estopped=True))
+        guard(plan,control,dict(state='idle'),bridge_active=True)
+        for change in (dict(lab={}),dict(lab=dict(replay_supported=True)),
+                       dict(execution=dict(state='running')),dict(state='active',pids=[123])):
+            with self.assertRaises(ValueError):guard(plan,dict(control,**change),dict(state='idle'),bridge_active=True)
+
     def test_tamper_and_old_server_fail_before_mutation(self):
         self.candidate({'onboardmimic/console/static/style.css':'new'});self.commands=[]
         with self.assertRaises(ValueError):apply(self.old,self.new,self.config,self.systemd,lambda *a:dict(schema=0))
@@ -113,7 +124,7 @@ class DeployTests(unittest.TestCase):
     def prepare_service_switch(self):
         from onboardmimic.deployment.stage import stage
         self.candidate({'lab/src/onboardmimic_lab/console.py':'new python'})
-        for n in ('.venv','.lab-venv'):(self.old/n).mkdir()
+        for n in ('.venv', '.lab-venv', '.venv-reference'):(self.old/n).mkdir()
         binary_names=['onboardmimic/backends/sonic/deploy/target/release/g1_deploy_onnx_ref',
             'onboardmimic/robots/unitree_g1/native_bridge/build/sonic_command_bridge',
             'onboardmimic/robots/unitree_g1/native_bridge/build/sonic_state_reader']

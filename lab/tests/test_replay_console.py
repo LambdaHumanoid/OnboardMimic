@@ -55,6 +55,23 @@ class ReplayConsoleTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'not configured'):self.replay.command(dict(action='simulate',episode='native-test'))
         with self.assertRaises(ValueError):self.replay.command(dict(action='inspect',episode='native-test',segment=True))
 
+    def test_range_cache_checks_changed_video_and_catalog(self):
+        from unittest.mock import patch
+        from onboardmimic_lab.lerobot_dataset import verify_artifacts
+        with patch('onboardmimic_lab.lerobot_dataset.verify_artifacts', wraps=verify_artifacts) as verify_file:
+            path = self.replay.preview('native-test')
+            self.assertEqual(self.replay.preview('native-test'),path)
+            self.assertEqual(verify_file.call_count,1)
+            catalog = self.root/'meta/episodes.jsonl'
+            catalog.write_bytes(catalog.read_bytes()+b'\n')
+            self.assertEqual(self.replay.preview('native-test'),path)
+            self.assertEqual(verify_file.call_count,2)
+            data = bytearray(path.read_bytes())
+            data[-1] ^= 1
+            path.write_bytes(data)
+            with self.assertRaisesRegex(ValueError,'integrity'):
+                self.replay.preview('native-test')
+
     def test_preview_is_playable_and_bounded_to_saved_episode(self):
         preview=self.replay.preview('native-test')
         self.assertTrue(preview.is_file())

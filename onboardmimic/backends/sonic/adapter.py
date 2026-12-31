@@ -2,7 +2,7 @@
 import json
 import os
 from pathlib import Path
-from onboardmimic.core.contracts import S0Backend, LaunchSpec, BackendProgress
+from onboardmimic.core.contracts import WBCBackend, LaunchSpec, BackendProgress, InputMode
 
 DEPLOY = Path(__file__).resolve().parent/'deploy'
 RESOURCES = DEPLOY/'onboard'
@@ -28,12 +28,52 @@ def controller_args(root, interface, robot=None, model='release'):
         '--zmq-robot-lowcmd-udp-port',str(robot.command_udp_port if robot else 16663)]
 
 
-class SonicBackend(S0Backend):
+class SonicBackend(WBCBackend):
     id = 'sonic'
     label = 'SONIC'
     compatible_robots = frozenset(('unitree_g1',))
     capabilities = frozenset(('planner','pose'))
     supported_inputs = frozenset(('pico',))
+
+    modes = (InputMode('planner', 'Planner', stop_action='hold'),
+             InputMode('pose', 'Pose', timeout_s=5., fallback='planner', requires_stationary=True, stop_action='fallback'))
+    initial_mode = 'planner'
+
+    def lab_versions(self):
+        from .variants import VARIANTS
+        return [dict(id=key, label=value['label']) for key,value in VARIANTS.items()]
+
+    def prepare_mode(self, gateway, mode):
+        from .modes import prepare
+        prepare(gateway, mode)
+
+    def mode_entered(self, gateway, mode):
+        if gateway.pose_reader and mode != 'pose':
+            gateway.pose_reader.release_reference()
+
+    def mode_failure(self, gateway, now):
+        from .modes import failure
+        return failure(gateway, now)
+
+    def mode_complete(self, gateway, feedback):
+        return gateway.input_mode != 'pose' or feedback.get('pose_entry_progress') == 1.0
+
+    def mode_confirmed(self, gateway):
+        if gateway.input_mode == 'pose' and gateway.pose_reader:
+            gateway.pose_reader.release_reference()
+
+    def command_allowed(self, gateway):
+        return gateway.input_mode == 'planner'
+
+    def accept_command(self, gateway, command, now):
+        gateway.lease.accept(command, now)
+
+    def command_tick(self, gateway, telemetry, now):
+        from .modes import command_tick
+        command_tick(gateway, telemetry, now)
+
+    def replay_return(self, replay):
+        return replay.return_to_planner()
 
     def initialize_model_selection(self):
         from .variants import load_selection
@@ -95,6 +135,22 @@ class SonicBackend(S0Backend):
         encoder = value.get('encoder_mode')
         return dict(mode='pose' if encoder == 2 else 'planner' if encoder in (0,1) else None,
                     playing=value.get('play') is True, pose_entry_progress=value.get('pose_entry_progress'))
+
+    supports_reference_replay = True
+    supports_recording = True
+
+    def validate_replay_environment(self, environment):
+        if environment.get('OM_SONIC_NATIVE_RECEIVER') != '1' or not environment.get('OM_SONIC_NATIVE_TELEMETRY_PORT'):
+            raise ValueError('Reference replay requires SONIC native telemetry')
+
+    def replay_launch_environment(self, path):
+        return {'OM_SONIC_REPLAY_SOCKET': str(path)}
+
+    def recording_status(self, gateway, context):
+        native = getattr(gateway, 'native_consumption', None)
+        return native.status(context) if native else dict(
+            record_ready=False, contract_sha256=None, session_id=None,
+            reason='native_telemetry_not_enabled')
 
     def reference_replay(self, gateway, path):
         from .native.replay import Replay

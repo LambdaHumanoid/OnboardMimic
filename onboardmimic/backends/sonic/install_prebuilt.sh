@@ -4,7 +4,14 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$root"
 with_pico=0
-case "${1:-}" in '') ;; --with-pico) with_pico=1 ;; *) echo 'Usage / 用法: install_prebuilt.sh [--with-pico]' >&2; exit 2 ;; esac
+profile=sonic
+for option in "$@"; do
+ case "$option" in
+  --with-pico) with_pico=1 ;;
+  --wbc=anchor1|--wbc=both) profile="${option#*=}" ;;
+  *) echo 'Usage / 用法: install_prebuilt.sh [--with-pico] [--wbc=anchor1|--wbc=both]' >&2; exit 2 ;;
+ esac
+done
 [[ "$(uname -m)" == aarch64 ]] || { echo 'This prebuilt package requires Jetson Orin NX aarch64.'; exit 1; }
 [[ -f prebuilt_manifest.json ]] || { echo 'Extract all three release archives first.'; exit 1; }
 # Native bridge depends on the target ROS2 and unitree_hg runtime, not bundled system libraries.
@@ -18,6 +25,9 @@ set -u
 /usr/bin/python3 scripts/install_tensorrt.py --profile jp5 --development
 sudo apt-get update
 sudo apt-get install -y libzmq5 python3-venv g++
+if [[ "$profile" != sonic ]]; then
+ sudo apt-get install -y git g++-10 nlohmann-json3-dev libeigen3-dev zlib1g-dev
+fi
 # Packaged libraries + platform CUDA are used for validation subprocesses.
 export LD_LIBRARY_PATH="$root/onboardmimic/backends/sonic/deploy/target/lib:/usr/local/cuda/targets/aarch64-linux/lib:/usr/local/cuda/lib64:/usr/local/cuda-11.4/targets/aarch64-linux/lib:${LD_LIBRARY_PATH:-}"
 /usr/bin/python3 scripts/check_prebuilt.py
@@ -34,6 +44,10 @@ if [[ "$with_pico" == 1 ]]; then
  test_mode=--controller
 fi
 PYTHON=.venv/bin/python bash scripts/test.sh "$test_mode"
+if [[ "$profile" == anchor1 ]]; then
+ echo 'Base runtime verified / 基础运行环境验证完成'
+ exit 0
+fi
 cd onboardmimic/backends/sonic/deploy/onboard
 mkdir -p logs
 # These tests only load engines and synthetic inputs; no controller or ROS2 bridge.

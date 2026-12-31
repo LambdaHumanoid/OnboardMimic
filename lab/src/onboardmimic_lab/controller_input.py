@@ -71,7 +71,8 @@ def read_controllers(path, now_ns=None):
 class ControllerInput:
     def __init__(self, collector, path, runtime):
         self.collector, self.path, self.runtime = collector, path, runtime
-        self.enabled = False
+        self.sonic_enabled = False
+        self.backend = None
         self.edges = {s: ButtonEdge() for s in ('left', 'right')}
         self.fresh = dict(left=False, right=False)
         self.result, self.error = '', ''
@@ -80,6 +81,19 @@ class ControllerInput:
         self.save_episode = None
         self.closed = threading.Event()
         self.thread = None
+
+    @property
+    def enabled(self):
+        return bool(self.path) and (self.backend == 'anchor1' or self.sonic_enabled)
+
+    def set_backend(self, backend):
+        if self.backend == backend:
+            return
+        self.backend = backend
+        self.fresh = dict(left=False, right=False)
+        self.result, self.error, self.source_error = '', '', ''
+        for edge in self.edges.values():
+            edge.reset()
 
     def status(self):
         return dict(configured=bool(self.path), enabled=self.enabled, fresh=dict(self.fresh),
@@ -96,7 +110,7 @@ class ControllerInput:
                 raise ValueError('未配置 PICO 手柄输入 / PICO controller input is not configured')
             if 'task_id' in request or 'task_name' in request:
                 self.configure_target(request)
-        self.enabled = enabled
+        self.sonic_enabled = enabled
         self.source_error = ''
         self.result, self.error = 'release_buttons', ''
         for edge in self.edges.values():
@@ -131,9 +145,10 @@ class ControllerInput:
 
     @staticmethod
     def check_runtime(status):
-        if status.get('state') != 'active' or status.get('backend') != 'sonic':
-            raise ValueError('请先启动 SONIC / Start SONIC first')
-        if status.get('input_mode') not in ('planner', 'pose') or status.get('control_owner'):
+        if status.get('state') != 'active' or status.get('backend') not in ('sonic','anchor1'):
+            raise ValueError('请先启动控制器 / Start the controller first')
+        allowed = ('planner','pose','skydive') if status['backend']=='anchor1' else ('planner','pose')
+        if status.get('input_mode') not in allowed or status.get('control_owner'):
             raise ValueError('控制权正被占用 / Robot control is owned by another operation')
         if (status.get('execution') or {}).get('state') in ('starting', 'running', 'stopping'):
             raise ValueError('请先结束回放 / Finish replay first')
@@ -149,20 +164,29 @@ class ControllerInput:
                     self.save_episode = None
                 elif c.state == 'review':
                     self.save_episode = None  # Never retry a failed save on every poll.
-                    c.command(dict(action='save'))
+                    c.command(dict(action='save'), reply=False)
                     self.result = 'saving'
             for side, edge in self.edges.items():
+                # Anchor handles X in the protected runtime, even without Lab.
+                if side == 'left' and self.backend == 'anchor1':
+                    continue
                 if not edge.update(samples.get(side) if self.enabled else None, now):
                     continue
                 try:
                     if side == 'right' and c.state in ('arming', 'recording'):
-                        c.command(dict(action='stop'))
+                        c.command(dict(action='stop'), reply=False)
                         self.save_episode = c.episode_id
                         self.result, self.error = 'stopping', ''
                         continue
                     status = self.runtime.controller()
+                    if self.backend and status.get('backend') != self.backend:
+                        self.set_backend(status.get('backend'))
+                        return
                     self.check_runtime(status)
                     if side == 'left':
+                        if status.get('backend') == 'anchor1':
+                            # Anchor's onboard X handler owns mode switches.
+                            continue
                         if status.get('mode_switch_pending') or not status.get('input_mode_switch_available'):
                             raise ValueError('当前不可切换模式 / Mode switching is unavailable')
                         mode = 'planner' if status['input_mode'] == 'pose' else 'pose'
@@ -173,7 +197,7 @@ class ControllerInput:
                             raise ValueError('请先在 Lab 选择或填写任务 / Select or enter a task in Lab first')
                         if not c.camera or not c.camera.status().get('ready'):
                             raise ValueError('未收到相机视频 / No fresh camera video')
-                        c.command(dict(action='start', **self.target))
+                        c.command(dict(action='start', **self.target), reply=False)
                         self.target = dict(task_id=c.task_id, collector_name=self.target.get('collector_name',''))
                         self.result = 'recording'
                     self.error = ''
@@ -182,7 +206,20 @@ class ControllerInput:
 
     def start(self):
         def loop():
+            next_check = 0.
             while not self.closed.is_set():
+                # WBC switching is locked during capture. Never delay A-stop
+                # for backend discovery or take the collector lock over HTTP.
+                if (time.monotonic() >= next_check and
+                        self.collector.state not in ('arming', 'recording', 'stopping')):
+                    try:
+                        backend = self.runtime.shortcut_backend()
+                    except Exception:
+                        backend = None
+                    if backend in ('sonic', 'anchor1'):
+                        with self.collector.lock:
+                            self.set_backend(backend)
+                    next_check = time.monotonic() + .5
                 samples, source_error = {}, ''
                 try:
                     samples = read_controllers(self.path) if self.enabled else {}

@@ -12,7 +12,7 @@ import tempfile
 
 from .replay import prepare_plan, summary
 from .dataset_io import episode_manifest
-from .lerobot_storage import entries as lerobot_entries, find as find_lerobot
+from .lerobot_storage import catalog as lerobot_entries, find as find_lerobot
 
 
 class ReplayConsole:
@@ -25,6 +25,8 @@ class ReplayConsole:
         self.job = None
         self.process = None
         self.closed = False
+        self._preview_lock = threading.Lock()
+        self._preview_cache = None
 
     def episode(self, name, require_ready=True, *, catalog=None):
         if not self.root: raise ValueError('Dataset directory is not configured')
@@ -74,7 +76,7 @@ class ReplayConsole:
                         created_realtime_ns=m.get('created_realtime_ns'), episode_index=numbers.get(path.name,{}).get('index'),
                         duration_s=m.get('duration_s') or counts.get('controller.jsonl', 0)*spec.get('period_ns', 0)/1e9,
                         frames=m.get('frames', counts.get('controller.jsonl', 0)),
-                        execution_id=spec.get('execution_id', ''),
+                        backend_id=spec.get('backend_id'), execution_id=spec.get('execution_id', ''),
                         contract_sha256=m.get('contract_sha256', ''),
                         reference_space=spec.get('reference_space', ''),
                         test_fixture=spec.get('test_fixture', False)))
@@ -106,7 +108,9 @@ class ReplayConsole:
             if not self.real: raise ValueError('Physical replay is not configured')
             return self.real.command(action[5:], value.get('owner'), value.get('plan_id'), value.get('run_id'))
         if action not in ('inspect', 'simulate', 'real_load'): raise ValueError('Unsupported replay action')
-        name = value.get('episode'); path, _ = self.episode(name)
+        name = value.get('episode'); path, manifest = self.episode(name)
+        if action=='simulate' and manifest['controller_spec'].get('backend_id')=='anchor1':
+            raise ValueError('Anchor simulation is unavailable')
         segment = value.get('segment')
         if segment is not None and (type(segment) is not int or segment < 0): raise ValueError('Invalid segment')
         if action == 'real_load':
@@ -164,13 +168,47 @@ class ReplayConsole:
             if not path.is_file(): raise ValueError('Replay file is not available')
             return path
 
+    @staticmethod
+    def _preview_signature(paths):
+        result = []
+        for path in paths:
+            try:
+                info = path.stat()
+            except FileNotFoundError:
+                result.append(None)
+                continue
+            result.append((path.resolve(), path.is_symlink(), info.st_dev, info.st_ino,
+                           info.st_size, info.st_mtime_ns, info.st_ctime_ns))
+        return result
+
     def preview(self, name):
-        path, manifest = self.episode(name)
-        if find_lerobot(path) is not None:
-            from .lerobot_dataset import verify
-            value=verify(path)
-            return self.root/value['paths']['ego_view.mp4']
-        raise ValueError('Only LeRobot v2.1 episodes can be replayed')
+        # Safari sends multiple Range requests per video. Retain only the last
+        # verified paths, never file contents or authorization to run a plan.
+        from .lerobot_dataset import verify_artifacts
+        with self._preview_lock:
+            cached = self._preview_cache
+            if cached and name == cached[0] and self._preview_signature(cached[1]) == cached[2]:
+                return cached[3]
+            if not self.root:
+                raise ValueError('Dataset directory is not configured')
+            catalogs = [p/'meta/episodes.jsonl' for p in (self.root, self.root/'anchor1')]
+            before = self._preview_signature(catalogs)
+            path, _ = self.episode(name)
+            found = find_lerobot(path)
+            if found is None:
+                raise ValueError('Only LeRobot v2.1 episodes can be replayed')
+            root, entry = found
+            meta = entry['om']
+            files = [root/meta['paths'][key] for key in ('data.parquet', 'ego_view.mp4')]
+            if any(root.resolve() not in f.resolve().parents or f.is_symlink() for f in files):
+                raise ValueError('Invalid preview path')
+            paths = catalogs + [path] + files
+            signature = self._preview_signature(paths)
+            verify_artifacts(root, meta)
+            if before != signature[:2] or signature != self._preview_signature(paths):
+                raise ValueError('Episode changed during video verification')
+            self._preview_cache = (name, paths, signature, files[1])
+            return files[1]
 
     def close(self):
         with self.lock:

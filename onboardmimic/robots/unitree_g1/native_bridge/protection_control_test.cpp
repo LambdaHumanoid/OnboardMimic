@@ -4,7 +4,42 @@
 #include <sys/wait.h>
 #include <iostream>
 #include <thread>
+#include <atomic>
 using namespace sonic_bridge;
+void stalled_log_test(){
+ char dir[]="/tmp/protection-log-XXXXXX";assert(mkdtemp(dir));
+ {
+  ProtectionControl control(std::string(dir)+"/control.sock");
+  std::atomic<bool> running{true};
+  std::thread worker([&]{
+   control.serve([&]{return running.load();},[](const auto& request,const auto&){
+    assert(request["action"]=="status");
+    return nlohmann::json{{"protocol",1},{"generation",42}};
+   });
+  });
+  // The thread taking log snapshots must not be needed for socket progress.
+  std::thread client([&]{
+   for(int i=0;i<10;++i){
+    int fd=socket(AF_UNIX,SOCK_SEQPACKET,0);assert(fd>=0);
+    sockaddr_un a{};a.sun_family=AF_UNIX;strcpy(a.sun_path,control.path.c_str());
+    assert(connect(fd,(sockaddr*)&a,sizeof(a))==0);
+    std::string req=R"({"protocol":1,"action":"status"})";
+    assert(send(fd,req.data(),req.size(),MSG_NOSIGNAL)==(ssize_t)req.size());
+    pollfd ready{fd,POLLIN,0};assert(poll(&ready,1,100)==1);
+    char buf[1024];auto size=recv(fd,buf,sizeof(buf),MSG_DONTWAIT);assert(size>0);
+    assert(nlohmann::json::parse(buf,buf+size).at("generation")==42);
+    close(fd);
+    std::this_thread::sleep_for(std::chrono::milliseconds(15));
+   }
+  });
+  auto log_snapshot=control.query_diagnostics();
+  std::this_thread::sleep_for(std::chrono::milliseconds(250));
+  client.join();running=false;worker.join();
+  assert(control.query_diagnostics().at("requests")==10);
+  assert(control.query_diagnostics().at("failures")==0);
+ }
+ rmdir(dir);std::cout<<"250 ms logger stall: independent status queries passed\n";
+}
 void delayed_status_test(){
  char dir[]="/tmp/protection-request-XXXXXX";assert(mkdtemp(dir));
  {
@@ -31,6 +66,7 @@ void delayed_status_test(){
  rmdir(dir);std::cout<<"Delayed status request, independent peers and bounded expiry passed\n";
 }
 int main(){
+ stalled_log_test();
  delayed_status_test();
  int probe=syscall(SYS_pidfd_open,getpid(),0);
  if(probe<0&&errno==ENOSYS){std::cout<<"SKIP: kernel lacks pidfd_open; real process-exit integration not tested\n";return 77;}

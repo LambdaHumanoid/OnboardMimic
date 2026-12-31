@@ -6,6 +6,15 @@ Lab is an independent recording and replay service that communicates with Onboar
 
 The web service and Collector remain separate processes. OnboardMimic embeds Lab in an iframe, keeping recording and video processing separate from control. The `onboardmimic_lab` package and service names remain; obsolete commands and legacy-format entry points have been removed.
 
+## Anchor 1
+
+Choose `--wbc anchor1` or `--wbc both` with Lab enabled. Forward one MPEG-TS video stream to UDP 18554 on the robot. Start Anchor 1, wait for camera and robot readiness, select or create a task in Lab and start recording. Right A starts or stops recording the current task by default. Left X switches between Planner and Pose even when idle between recordings. Planner, Pose and SkyDive can share an episode subject to the usual stance and tracking checks. Stop recording before changing controllers.
+
+Lab writes a separate LeRobot v2.1 dataset under `anchor1/{data,videos,meta}` with profile `anchor1_feedback_v1`. Preview the video or [replay body motion](docs/replay-console_en.md) with the matching Anchor 1 model and configuration. SkyDive camera tiles and end-effector commands stay outside this dataset.
+
+- `action` contains the 64 values consumed by the decoder. `observation.state` contains 29 measured joint angles in G1 hardware order. Additional fields include joint velocity, estimated torque, both IMUs, the 327 encoder inputs, 1319 decoder inputs, feedback error and protected targets.
+- `source.input_mode` maps 0, 1 and 2 to Planner, Pose and SkyDive. Video and dataset indices follow a 50 Hz timeline. `source.robot_monotonic_ns` and `source.commit_ns` retain observed timing. Each accepted sample matches a protected bridge publication. Use measured state to evaluate motor tracking.
+
 ## One-command OM + Lab installation
 
 For robot deployment, use the [JP5 wizard](../docs/PREBUILT.md) or [JP6 wizard](../docs/JETPACK6.md), which installs OM and Lab together by default. The wizard configures independent environments, backend services, embedding and recording/replay. See [unified installation options](#v020-deployment-configuration).
@@ -27,9 +36,9 @@ Root packaging retains the `onboardmimic-lab` distribution name for existing too
 
 ## Capabilities and boundaries
 
-- Validate actual consumption and protected output during collection, then save motion tokens, body state, video and metadata. Recording is independent of Planner/Pose/replay modes and supports input-mode changes during an episode. See [mode-independent recording](../docs/SONIC_MODE_INDEPENDENT_RECORDING_en.md).
+- Validate actual consumption and protected output during collection, then save motion tokens, body state, video and metadata. Recording spans Planner, Pose and Anchor 1 SkyDive and supports input-mode changes during an episode. See [mode-independent recording](../docs/SONIC_MODE_INDEPENDENT_RECORDING_en.md).
 - Record GoPro video and robot data together. Timing begins after both sources are ready; saving produces continuous-segment replay plans. See [collection](docs/collection_en.md).
-- OM handles physical execution using live feedback and existing ownership. Normal completion/stop returns to Planner; execution faults use protected exit. See [replay interfaces](../docs/SONIC_REFERENCE_REPLAY_en.md).
+- OM handles physical execution using live feedback and existing ownership. Normal completion/stop returns to Planner; execution faults use protected exit. See [physical replay](docs/replay-console_en.md).
 - [Embedding](docs/embedding_en.md) and independent Collector responsibilities are unchanged.
 
 ## Deployment
@@ -60,7 +69,11 @@ PYTHONPATH=lab/src:lab/tests python -m unittest discover -s lab/tests -q
 
 The static-asset registry is a JSON file contract. Each side retains its own reader implementation, without a shared runtime package. See the [documentation index](docs/README.md).
 
-## v0.2.0 deployment configuration
+<a id="v020-deployment-configuration"></a>
+
+## Deployment configuration
+
+For Anchor 1, use the [platform instructions](../onboardmimic/backends/anchor1/README.md) with `--wbc anchor1` or `--wbc both`. The examples below default to SONIC.
 
 New installations use the unified wizard for OM and Lab, enabling recording, video reception and physical-replay configuration by default. From the platform package root, run:
 
@@ -73,14 +86,14 @@ python3 scripts/setup.py --yes --access lan --origin http://ROBOT_IP:8769
 bash install_scripts/install_jp6.sh --origin http://ROBOT_IP:8769
 ```
 
-The wizard installs a separate `.lab-venv`, capture dependencies and FFmpeg. It configures Collector, the Lab webpage, OM iframe, actual execution feedback and replay interfaces, using the same protection endpoint for the runtime and bridge. Data defaults to `~/.local/share/onboardmimic-lab/data`. OM and Lab remain separate environments/services communicating over HTTP and telemetry. Only idle backends start afterward; robot connection, posture preparation and SONIC startup remain onsite operations.
+The wizard installs a separate `.lab-venv`, capture dependencies and FFmpeg. It configures Collector, the Lab webpage, OM iframe, actual execution feedback and replay interfaces, using the same protection endpoint for the runtime and bridge. Data defaults to `~/.local/share/onboardmimic-lab/data`. OM and Lab remain separate environments/services communicating over HTTP and telemetry. Only idle backends start afterward; robot connection, posture preparation and controller startup remain onsite operations.
 
 - `--no-lab`: configure only OM on a new installation.
 - `--access local`: bind both OM/Lab pages to loopback; the printed SSH command forwards 8769 and 8773 together.
 - `--access lan --origin http://ROBOT_IP:8769`: select OM's browser address; Lab uses the same host on port 8773. Without `--origin`, the first detected LAN address is selected. Explicit selection is recommended on multi-interface hosts.
 - JP5 `--install-only`: install/validate OM and install the Lab environment without changing services; then use `--configure-only` for configuration. Both stages accept `--no-lab`.
 
-Forward camera video to UDP 18554 on the robot. The first SONIC startup exports the real controller_spec. The page enables recording once fresh video and policy-execution feedback are both available.
+Forward camera video to UDP 18554 on the robot. The first startup of the selected WBC exports the real controller_spec. The page enables recording once fresh video and policy-execution feedback are both available.
 
 For an existing deployment, first stop control, replay, recording, data processing and related backends. The wizard checks configuration conflicts and preserves data directories, tokens, protection settings and custom drop-ins. For cross-directory or custom deployments, use [deployment and activation](../docs/INCREMENTAL_DEPLOYMENT_en.md).
 

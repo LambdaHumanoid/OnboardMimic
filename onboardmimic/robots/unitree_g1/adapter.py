@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent
 
 class G1Adapter(RobotAdapter):
     id = 'unitree_g1'
-    label = 'G1'
+    label = '宇树G1'
     joint_count = 29
     joint_speed_limit_rad_s = 12.5
     state_topics = frozenset(('rt/lowstate', 'rt/secondary_imu'))

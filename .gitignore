@@ -45,3 +45,6 @@ onboardmimic/backends/sonic/deploy/onboard/runtime/
 /lab/import-provenance.json
 /docs/architecture/snapshot.json
 /docs/assets/*.prompt.txt
+
+# Keep local assets from retired adapters out of release trees.
+/onboardmimic/backends/supermimic/

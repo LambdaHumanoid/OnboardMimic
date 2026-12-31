@@ -53,7 +53,7 @@ class ReceiverGCTests(TestCase):
         with patch.object(process_receiver,'Receiver',return_value=receiver) as factory:
             endpoint=Mock()
             with self.assertRaisesRegex(RuntimeError,'offline failure'):
-                process_receiver._worker(endpoint,[17689,17690,17691],None)
+                process_receiver._worker(endpoint,[17689,17690,17691],None,Mock)
             self.assertEqual(observed,[False])
             self.assertEqual(gc.isenabled(),initial)
             self.assertTrue(factory.call_args.kwargs['isolate_audit'])
@@ -64,7 +64,7 @@ class ReceiverGCTests(TestCase):
         try:
             gc.disable()
             with patch.object(process_receiver,'_receive'):
-                process_receiver._worker(Mock(),[17689,17690,17691],None)
+                process_receiver._worker(Mock(),[17689,17690,17691],None,Mock)
             self.assertFalse(gc.isenabled())
         finally:
             if initial:gc.enable()

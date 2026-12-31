@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from onboardmimic.backends.sonic.platforms import basic_environment, source_environment_errors
 from scripts.install_tensorrt import ensure_tensorrt
+from scripts import wbc_profiles
 from onboardmimic.robots.unitree_g1.setup_support import require_idle, run
 
 
@@ -19,7 +20,8 @@ def check_platform(facts):
         raise RuntimeError('Requires JetPack 6 / Ubuntu 22.04 / ARM64. JP5: use the released installer. / 需要 JP6、Ubuntu22.04、ARM64；JP5 请使用正式版安装入口。')
 
 
-def install_steps(workspace, pico, upgrade, prebuilt=None, lab=True, access='lan', origin=None):
+def install_steps(workspace, pico, upgrade, prebuilt=None, lab=True, access='lan', origin=None,
+                  wbc='sonic', anchor_options=()):
     python = ROOT/'.venv/bin/python'
     env = dict(os.environ, PYTHON=str(python), ROS_SETUP='/opt/ros/humble/setup.bash',
                UNITREE_ROS_SETUP=str(workspace/'install/setup.bash'))
@@ -41,13 +43,19 @@ def install_steps(workspace, pico, upgrade, prebuilt=None, lab=True, access='lan
                            'pack-cache', ROOT/'onboardmimic/backends/sonic/deploy/onboard', python], env))
     if prebuilt is not None and prebuilt.get('engine_policy') != 'build_on_target':
         steps.append(([python, '-m', 'onboardmimic.backends.sonic.install_variants'], env))
+    if wbc == 'anchor1':
+        if prebuilt is not None:
+            steps = steps[:3]  # base runtime and loader validation, no SONIC engines
     if pico:
         steps.append(([python, '-m', 'pip', 'install', '-r', ROOT/'onboardmimic/backends/sonic/pico/requirements.txt'], env))
         if not shutil.which('docker'):
             steps.append((['sudo', 'apt-get', 'install', '-y', 'docker.io'], None))
     # Software checks are automatic; volunteers need not collect reports manually.
-    steps.append(([python, ROOT/'scripts/validate_source.py', '--inference'], env))
-    setup = [python, ROOT/'scripts/setup.py', '--source', '--configure-only', '--yes',
+    source = not (prebuilt is not None and wbc == 'anchor1')
+    if source:
+        steps.append(([python, ROOT/'scripts/validate_source.py', '--inference'], env))
+    setup = [python, ROOT/'scripts/setup.py', *(['--source'] if source else []), '--configure-only', '--yes',
+             '--wbc', wbc, *anchor_options,
              '--access', access, '--pico' if pico else '--no-pico', '--lab' if lab else '--no-lab']
     if origin:
         setup.extend(['--origin', origin])
@@ -59,6 +67,7 @@ def install_steps(workspace, pico, upgrade, prebuilt=None, lab=True, access='lan
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    wbc_profiles.arguments(parser)
     parser.add_argument('--check', action='store_true', help='Check versions only; no installation / 只检查版本')
     parser.add_argument('--no-pico', action='store_true', help='Planner only; omit PICO dependencies / 仅安装 Planner')
     parser.add_argument('--upgrade', action='store_true', help='Update stopped existing services / 更新已停止的现有服务')
@@ -67,6 +76,8 @@ def main(argv=None):
     parser.add_argument('--origin', help='OM browser origin, e.g. http://ROBOT_IP:8769')
     parser.add_argument('--workspace', type=Path, default=Path.home()/'.local/share/onboardmimic/ros2_jp6_ws')
     args = parser.parse_args(argv)
+    if args.wbc in (None, 'sonic') and (args.anchor_python or args.anchor_cache or args.anchor_offline):
+        parser.error('Anchor options require --wbc anchor1 or both')
     prebuilt = None
     manifest_path = ROOT/'prebuilt_manifest.json'
     if manifest_path.is_file():
@@ -97,10 +108,14 @@ def main(argv=None):
     if args.check:
         return 0
     require_idle()
+    options = []
+    if args.anchor_python: options.extend(['--anchor-python', args.anchor_python.absolute()])
+    if args.anchor_cache: options.extend(['--anchor-cache', args.anchor_cache.absolute()])
+    if args.anchor_offline: options.append('--anchor-offline')
     for command, env in install_steps(args.workspace.expanduser().absolute(), not args.no_pico, args.upgrade, prebuilt,
-                                     not args.no_lab, args.access, args.origin):
+                                     not args.no_lab, args.access, args.origin,args.wbc or 'sonic',options):
         run(command, cwd=ROOT, env=env)
-    print('Installed. Open the console URL above to try Planner and PICO Pose. / 安装完成，请打开上方控制台地址测试 Planner 和 PICO Pose。')
+    print('Installed. Open the console URL above to review the selected WBC. / 安装完成，请打开上方控制台地址查看所选控制器。')
     return 0
 
 

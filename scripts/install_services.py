@@ -49,6 +49,15 @@ def write_atomic(path, data, mode=0o644):
 
 def migrate_generated_dropin(name, text, previous_root, root, config, previous=None, wanted=None):
     """Rebuild only exact generated command overrides; preserve custom drop-ins."""
+    if text.startswith('# OM managed WBC profile v1'):
+        from scripts import wbc_profiles
+        home = config.parent.parent
+        path = home/'.config/systemd/user'/(name+'.d')/wbc_profiles.NAME
+        for profile in wbc_profiles.CHOICES:
+            for lab in (True,False):
+                if text == wbc_profiles.render(previous_root,home,profile,lab).get(path):
+                    return wbc_profiles.render(root,home,profile,lab)[path]
+        return None
     old = previous or render_units(previous_root, config)
     new = wanted or render_units(root, config)
     if name not in old or name not in new:

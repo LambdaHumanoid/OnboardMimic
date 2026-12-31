@@ -6,6 +6,8 @@ OM displays Lab's recording and replay page in an iframe. Source lives in the sa
 
 ## Addresses and origins
 
+For direct IPv4 LAN access on one device, the installer sets `--lab-embed-url auto` on OM and `--embed-origin auto` on Lab. Both use the local address of each connection with ports 8769 and 8773. After a network change, reopen OM at its new IP. Controller requests use loopback.
+
 The unified installer configures the iframe URL and allowed Lab embed origins from `--access` and `--origin`. Ordinary installations do not require the manual command below; these options are for custom deployments.
 
 ```bash

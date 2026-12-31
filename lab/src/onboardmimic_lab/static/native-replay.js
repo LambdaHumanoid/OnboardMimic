@@ -1,5 +1,12 @@
 (()=>{
- const $=id=>document.getElementById(id),t=window.labLanguage.text;
+ const $=id=>document.getElementById(id);
+ const isAnchor=()=>window.labSupport?.runtime?.backend==='anchor1';
+ function t(zh,en){
+   if(!isAnchor())return window.labLanguage.text(zh,en);
+   return window.labLanguage.text(
+     zh.replaceAll('SONIC','Anchor 1').replace('Planner 模式','站立模式').replaceAll('Planner','站立策略'),
+     en.replaceAll('SONIC','Anchor 1').replace('Planner mode','standing mode').replaceAll('Planner','standing policy'));
+ }
  const owner=crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16).padStart(8,'0')).join('');
  let value={configured:false},busy=false,token='',error='',pollError='',errorScope='',querying=false,generation=0,pendingCommand=null;
  let connectionFailures=0;
@@ -34,12 +41,23 @@
   const load=$('replay-real');if(load.textContent!==label)load.textContent=label;
   load.setAttribute('aria-busy',String(!!(pending||preparing||returning)));
 
-  load.disabled=!!pending||busy||active||selection.busy||window.labSimulationActive?.()||!value.connected||!value.available||value.controller_running!==true||!selection.verified||selection.row?.test_fixture!==false;
+  const recordingOnly=(selection.row?.backend_id && window.labSupport?.runtime?.backend && selection.row.backend_id!==window.labSupport.runtime.backend)||window.labSupport?.runtime?.lab?.replay_supported===false;
+  load.disabled=recordingOnly||window.labSupport?.unsupported()||!!pending||busy||active||selection.busy||window.labSimulationActive?.()||!value.connected||!value.available||value.controller_running!==true||!selection.verified||selection.row?.test_fixture!==false;
   $('replay-real-hint').textContent=!value.configured?t('尚未配置 OM 真机回放连接。','OM physical replay connection is not configured.'):!value.connected?t('无法确认 SONIC 状态，暂不能真机回放。','SONIC status is unavailable. Physical replay is disabled.'):!value.available?t('OM 尚未启用新版回放接口。','OM replay is not enabled.'):value.controller_running!==true?(value.controller_status==='not_ready'?t('SONIC 尚未就绪，请在 OM 中确认启动状态。','SONIC is not ready. Check its startup status in OM.'):t('正在确认 SONIC 运行状态，请稍候…','Checking SONIC runtime status. Please wait…')):t('请保持 Planner 模式并站稳后开始真机回放。','Stand still in Planner mode before physical replay.');
+  if(isAnchor()){
+    const hint=$('replay-real-hint');
+    if(value.controller_running)hint.textContent+=' '+t('仅回放身体动作，不控制灵巧手。','Body only. Hands are not replayed.');
+  }
   if(value.connected&&active)$('replay-real-hint').textContent=t('回放执行中，请等待当前阶段完成。','Replay is active. Wait for the current phase to complete.');
   if(busy)$('replay-real-hint').textContent=t('正在准备真机回放，请稍候…','Preparing physical replay. Please wait…');
   $('replay-real-hint').dataset.attention=(busy||(value.connected&&active))?'busy':(!value.configured||!value.connected||!value.available||value.controller_running!==true?'blocked':'');
   $('replay-real-hint').hidden=!!(value.connected&&active&&!preparing&&!returning);
+  const unsupported=window.labSupport?.message();
+  if(recordingOnly&&!active){
+    $('replay-real-hint').textContent=t('请切换到录制时使用的 WBC 并确认已启用回放。','Select the recorded WBC and check replay availability.');
+    $('replay-real-hint').hidden=false;
+  }
+  if(unsupported){$('replay-real-hint').textContent=unsupported;$('replay-real-hint').hidden=false;}
   if(selection.busy&&!busy)$('replay-real-hint').textContent=t('正在读取并准备所选记录，请稍候…','Reading and preparing the selected recording…');
   if(pending){$('replay-real-hint').textContent=pendingText;$('replay-real-hint').hidden=false;$('replay-real-hint').dataset.attention='busy';}
   $('replay-real-safety').hidden=!value.configured;
@@ -111,6 +129,7 @@
  }
  $('replay-real').onclick=()=>command('real_start');
  $('replay-stop').onclick=()=>{if(value.can_stop)command('real_stop');};
+ document.addEventListener('lab-support-change',render);
  document.addEventListener('lab-replay-selection',render);document.addEventListener('lab-language-change',render);
  window.addEventListener('pagehide',()=>{generation++;});
  async function poll(){await query();setTimeout(poll,500);}

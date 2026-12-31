@@ -48,16 +48,16 @@
    'disk space below 512 MiB':['可用磁盘空间低于 512 MiB，采集已停止。','Free disk space is below 512 MiB; capture stopped.'],
    'collector exited during capture':['数采服务在录制期间退出，记录不完整。','The collector exited during capture; the episode is incomplete.'],
    'required stream lost freshness':['必要的数据流已过期或中断。','A required data stream is stale or disconnected.'],
-   'waiting for consumed references and camera timed out':['等待 SONIC 执行反馈和相机视频超时。','Timed out waiting for SONIC execution feedback and camera video.'],
+   'waiting for consumed references and camera timed out':['等待 WBC 执行反馈和相机视频超时。','Timed out waiting for WBC execution feedback and camera video.'],
    'controller timestamp is stale or not local':['策略帧到达录制端时已过期，或时间戳不属于本机；采集已停止，请查看断点诊断。','A policy frame arrived stale or with a non-local timestamp; capture stopped. See capture diagnostics.'],
    'runtime recording readiness query timed out':['录制状态查询超时，采集已停止。','Recording status query timed out; capture stopped.'],
    'runtime recording readiness monitor expired':['无法及时确认录制状态，采集已停止。','Recording readiness could not be confirmed in time; capture stopped.'],
    'runtime recording readiness observations overflow':['录制状态检查记录积压，采集已停止。','Recording readiness observations backed up; capture stopped.'],
    'telemetry session mismatch':['遥测会话与当前录制不一致。','Telemetry session does not match this recording.'],
    'invalid telemetry envelope':['收到的遥测数据格式无效。','Invalid telemetry message format.'],
-   'native_spec_unavailable':['尚未收到 SONIC 数据契约，请先启动 SONIC。','SONIC contract unavailable; start SONIC first.'],
-   'native_consumption_stale_or_warming':['正在等待最新的 SONIC 执行反馈，请稍候。','Waiting for current SONIC execution feedback. Please wait.'],
-   'native_consumption_fault':['SONIC 执行反馈校验未通过，暂不能录制。','SONIC execution feedback failed validation; recording is unavailable.'],
+   'native_spec_unavailable':['尚未收到 WBC 数据契约，请先启动 WBC。','WBC contract unavailable; start WBC first.'],
+   'native_consumption_stale_or_warming':['正在等待最新的 WBC 执行反馈，请稍候。','Waiting for current WBC execution feedback. Please wait.'],
+   'native_consumption_fault':['WBC 执行反馈校验未通过，暂不能录制。','WBC execution feedback failed validation; recording is unavailable.'],
    'native_telemetry_error':['遥测接收服务异常。','Telemetry receiver failed.'],
    'native_telemetry_worker_unavailable':['遥测子进程不可用。','Telemetry worker unavailable.'],
    'recording_status_snapshot_expired':['机器人状态查询已过期，重新确认未能及时完成。','Robot status snapshot expired; fresh confirmation did not complete in time.'],
@@ -69,7 +69,7 @@
    'recording_joint_overspeed':['关节速度超过录制安全检查限值，采集已停止。','Joint speed exceeded the recording safety-check limit; capture stopped.'],
    'recording_robot_unsafe':['机器人安全状态检查未通过，采集已停止。','Robot safety validation failed; capture stopped.'],
    'runtime_not_ready':['机器人未通过录制就绪检查，具体原因未由后台提供。','Robot recording readiness failed; the backend did not provide a specific reason.'],
-   'runtime_inactive':['SONIC 尚未进入运行状态。','SONIC is not active.'],
+   'runtime_inactive':['WBC 尚未进入运行状态。','WBC is not active.'],
    'runtime_feedback_unavailable':['真机关节或 IMU 反馈未就绪。','Robot joint or IMU feedback is unavailable.'],
    'protected_output_unavailable':['受保护输出尚未就绪。','Protected output is unavailable.'],
    'protected_session_mismatch':['保护模块与控制会话不匹配。','Protected writer and control session do not match.'],
@@ -96,7 +96,7 @@
      ['采集尚未开始，缺少数据源 / Capture stopped while waiting for: ','采集尚未开始，仍缺少：','Capture has not started; still waiting for: '],
      ['等待数据源超时 / Waiting for sources timed out: ','等待数据源超时：','Waiting for sources timed out: '],
      ['数据源失联 / Stream lost freshness: ','数据源已中断或过期：','Data sources disconnected or stale: ']]){
-     if(raw.startsWith(prefix))return choose([zh,en])+raw.slice(prefix.length).split(', ').map(k=>k==='camera'?choose(['相机视频','camera video']):k==='controller'?choose(['SONIC 执行反馈','SONIC execution feedback']):k).join('、');
+     if(raw.startsWith(prefix))return choose([zh,en])+raw.slice(prefix.length).split(', ').map(k=>k==='camera'?choose(['相机视频','camera video']):k==='controller'?choose(['WBC 执行反馈','WBC execution feedback']):k).join('、');
    }
    for(const [prefix,zh,en] of [['runtime recording readiness lost: ','录制就绪检查未通过：','Recording readiness lost: '],['finalization failed: ','录制文件收尾失败：','Recording finalization failed: '],['camera unavailable: ','相机不可用：','Camera unavailable: ']]){
      if(raw.startsWith(prefix))return choose([zh,en])+translate(raw.slice(prefix.length));
@@ -181,8 +181,8 @@
    const stateReady=runtime?.feedback_continuity?.ready===true;
    $('collection-robot-state').textContent=runtime?(stateReady?t('真机 state：关节 / IMU 反馈正常','Robot state: joint / IMU feedback ready'):t('真机 state：反馈未就绪或已过期','Robot state: feedback unavailable or stale')):t('真机 state：状态服务不可用','Robot state: status service unavailable');
    $('collection-robot-state').dataset.ready=String(stateReady);
-   $('collection-record-ready').textContent=runtime?.lab?.record_ready?t('SONIC 执行反馈：已就绪','SONIC execution feedback: ready'):t('SONIC 执行反馈：未就绪','SONIC execution feedback: not ready')+(runtime?.lab?.reason?' — '+window.labLanguage.error(runtime.lab.reason):'');
-   $('episode-start').disabled=busy||!idle||s.pending?.length>0||!camera.ready||!stateReady||runtime?.lab?.record_ready!==true;
+   $('collection-record-ready').textContent=runtime?.lab?.record_ready?t('WBC 执行反馈：已就绪','WBC execution feedback: ready'):t('WBC 执行反馈：未就绪','WBC execution feedback: not ready')+(runtime?.lab?.reason?' — '+window.labLanguage.error(runtime.lab.reason):'');
+   $('episode-start').disabled=window.labSupport?.unsupported(runtime)||busy||!idle||s.pending?.length>0||!camera.ready||!stateReady||runtime?.lab?.record_ready!==true;
    let reason='';
    if(busy){
      const pending={start:['正在启动采集，请稍候。','Starting recording, please wait.'],stop:['正在结束采集，请稍候。','Stopping recording, please wait.'],save:['正在提交保存请求，请稍候。','Submitting the save request, please wait.'],discard:['正在丢弃当前记录，请稍候。','Discarding the current episode, please wait.'],select:['正在加载待处理记录，请稍候。','Loading the pending episode, please wait.']};
@@ -200,7 +200,9 @@
    else if(!idle)reason=t('采集状态未知，请刷新页面确认。','Unknown recording state. Refresh to check the status.');
    else if(!camera.ready)reason=t('暂不能开始数采：未收到相机视频，请连接相机并启动视频转发。','Cannot start recording: no camera video. Connect the camera and start video forwarding.');
    else if(!stateReady)reason=t('暂不能开始数采：真机关节 / IMU 反馈未就绪。','Cannot start recording: joint / IMU feedback is not ready.');
-   else if(runtime?.lab?.record_ready!==true)reason=t('暂不能开始数采：正在等待有效的 SONIC 执行反馈。','Cannot start recording: waiting for valid SONIC execution feedback.');
+   else if(runtime?.lab?.record_ready!==true)reason=t('暂不能开始数采：正在等待有效的 WBC 执行反馈。','Cannot start recording: waiting for valid WBC execution feedback.');
+   const unsupported=window.labSupport?.message(runtime);
+   if(unsupported){reason=unsupported;$('collection-record-ready').textContent=unsupported;}
    $('episode-start-reason').textContent=reason;
    $('episode-start').setAttribute('aria-describedby','episode-start-reason');
    $('episode-task').disabled=busy||!idle||!!taskSelection;

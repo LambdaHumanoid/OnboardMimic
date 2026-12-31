@@ -2,12 +2,16 @@
 
 
 class OnboardBackend:
-    def __init__(self, client, robot_id=None, backend_id=None):
+    def __init__(self, client, robot_id=None, backend_id=None, follow_selection=False):
         self.client = client
+        self.follow_selection = follow_selection
         self.expected_robot, self.expected_backend = robot_id, backend_id
 
     def status(self):
         try:
+            if self.follow_selection:
+                from onboardmimic.core.backend_selection import selected
+                self.expected_backend = selected(self.expected_backend, self.expected_robot)
             status = self.client.status()
             if status.get('mode') != 'onboard_real':
                 raise RuntimeError('机载地址未提供真机控制接口')

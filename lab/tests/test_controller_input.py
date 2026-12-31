@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import time
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from onboardmimic_lab.controller_input import ButtonEdge, ControllerInput, read_controllers
 from onboardmimic_lab.collection import Collector
@@ -168,6 +168,68 @@ class ControllerTests(unittest.TestCase):
                 self.assertIsNone(ctrl.save_episode)
             finally:
                 collector.close()
+
+    def test_anchor_leaves_x_to_om_and_records_with_a(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime=Mock(return_value=active())
+            runtime.controller.return_value=dict(state='active',backend='anchor1',input_mode='pose')
+            collector=Collector(fixture_config(Path(tmp)),runtime,worker=lambda raw:None)
+            self.addCleanup(collector.close)
+            ctrl=collector.controllers
+            ctrl.path='fixture'
+            ctrl.set_backend('anchor1')
+            self.assertTrue(ctrl.status()['enabled'])
+            ctrl.target=dict(task_name='test')
+            collector.camera=Mock()
+            collector.camera.status.return_value=dict(ready=True)
+            collector.command=Mock()
+            for side in ('left','right'):
+                ctrl.tick({side:dict(stamp=1,primary=False)},0)
+                ctrl.tick({side:dict(stamp=2,primary=True)},.01)
+            runtime.select_mode.assert_not_called()
+            collector.command.assert_called_once_with(dict(action='start',task_name='test'), reply=False)
+            collector.state='recording'
+            ctrl.tick({'right':dict(stamp=3,primary=False)},1)
+            ctrl.tick({'right':dict(stamp=4,primary=True)},1.01)
+            collector.command.assert_called_with(dict(action='stop'), reply=False)
+
+    def test_anchor_background_default_and_sonic_preference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            runtime = Mock(return_value=active())
+            runtime.shortcut_backend.return_value = 'anchor1'
+            runtime.controller.return_value = dict(state='active', backend='anchor1', input_mode='planner')
+            c = Collector(fixture_config(root), runtime, worker=lambda raw: None)
+            self.addCleanup(c.close)
+            ctrl = c.controllers
+            ctrl.path = root/'pico.json'
+            c.camera = Mock()
+            c.camera.status.return_value = dict(ready=True)
+            c.command(dict(action='controller_draft', task_name='selected', collector_name='test'))
+            c.command = Mock()
+            def wait_for(predicate):
+                deadline = time.monotonic()+3
+                while not predicate() and time.monotonic()<deadline:
+                    time.sleep(.01)
+                self.assertTrue(predicate(), ctrl.status())
+            sample = {'right': dict(stamp=1, primary=True)}
+            with patch('onboardmimic_lab.controller_input.read_controllers', side_effect=lambda _: sample):
+                ctrl.start()
+                wait_for(lambda: ctrl.edges['right'].stamp == 1)
+                c.command.assert_not_called()
+                sample = {'right': dict(stamp=2, primary=False)}
+                wait_for(lambda: ctrl.edges['right'].armed)
+                sample = {'right': dict(stamp=3, primary=True)}
+                wait_for(lambda: c.command.called)
+                c.command.assert_called_once_with(dict(action='start', task_name='selected', task_description='', collector_name='test'), reply=False)
+                runtime.shortcut_backend.return_value = 'sonic'
+                wait_for(lambda: not ctrl.enabled)
+                ctrl.close()
+            ctrl.configure(dict(enabled=True))
+            ctrl.set_backend('anchor1')
+            ctrl.set_backend('sonic')
+            self.assertTrue(ctrl.enabled)
+            self.assertFalse(ctrl.edges['right'].armed)
 
     def test_mode_selection_without_recording_task_or_camera(self):
         with tempfile.TemporaryDirectory() as tmp:

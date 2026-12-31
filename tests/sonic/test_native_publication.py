@@ -38,6 +38,47 @@ def sample(index):
 
 
 class PublicationTests(unittest.TestCase):
+    def test_on_demand_idle_subscribe_disconnect_reconnect(self):
+        import zmq
+        ctx=zmq.Context()
+        self.addCleanup(ctx.destroy,linger=0)
+        p=port()
+        publisher=Publication(p,on_demand=True)
+        self.addCleanup(publisher.close)
+        def subscribe():
+            sub=ctx.socket(zmq.SUB)
+            sub.setsockopt(zmq.SUBSCRIBE,TOPIC)
+            sub.connect('tcp://127.0.0.1:'+str(p))
+            return sub
+        def wait_for(demand):
+            deadline=time.monotonic()+2
+            while bool(publisher.demand.value)!=demand and time.monotonic()<deadline:
+                publisher.check()
+                time.sleep(.005)
+            self.assertEqual(bool(publisher.demand.value),demand)
+        publisher.submit('spec',dict(contract='idle'))
+        publisher.submit('sample',sample(1))
+        self.assertEqual(publisher.sequence,1)
+        for i in (2,4):
+            a=subscribe()
+            wait_for(True)
+            b=subscribe()
+            time.sleep(.2)
+            publisher.submit('sample',sample(i))
+            for sub in (a,b):
+                self.assertTrue(sub.poll(1500))
+                self.assertEqual(json.loads(sub.recv_multipart()[1])['index'],i)
+            a.close(0)
+            time.sleep(.05)
+            publisher.submit('sample',sample(i+1))
+            self.assertTrue(b.poll(1500))
+            self.assertEqual(json.loads(b.recv_multipart()[1])['index'],i+1)
+            b.close(0)
+            wait_for(False)
+            sequence=publisher.sequence
+            publisher.submit('sample',sample(i+2))
+            self.assertEqual(publisher.sequence,sequence)
+
     def test_slow_serialization_is_fifo_and_does_not_rewrite_evidence(self):
         import zmq
         ctx=zmq.Context();sub=ctx.socket(zmq.SUB);sub.setsockopt(zmq.SUBSCRIBE,TOPIC)

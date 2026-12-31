@@ -7,12 +7,16 @@ import uuid
 import logging
 import hashlib
 import json
+import errno
 import os
 from pathlib import Path
 import struct
 import socket
 import threading
 import time
+
+class _StatusReplyTimeout(RuntimeError):
+    """A read-only request was sent but its response did not arrive."""
 
 class ProtectionClient:
     def __init__(self, path):
@@ -29,6 +33,7 @@ class ProtectionClient:
         self.thread.start()
 
     def _init_diagnostics(self):
+        self.ever_connected=False
         self.diagnostic_lock=threading.Lock()
         self.query_history=deque(maxlen=16)
         self.last_query_failure=None
@@ -40,6 +45,7 @@ class ProtectionClient:
             with socket.socket(socket.AF_UNIX,socket.SOCK_SEQPACKET) as s:
                 s.settimeout(.1)
                 s.connect(self.path)
+                self.ever_connected=True
                 record["connected_ns"]=time.monotonic_ns();record["phase"]="peer_identity"
                 peer_pid, peer_uid, _ = struct.unpack('3i', s.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
                 if peer_uid != os.getuid(): raise RuntimeError('Protection peer UID mismatch')
@@ -59,6 +65,8 @@ class ProtectionClient:
         except (OSError,ValueError,RuntimeError) as exc:
             self.error=str(exc)
             record.update(error=type(exc).__name__+': '+str(exc),errno=getattr(exc,'errno',None))
+            if action == 'status' and record['phase'] == 'receive' and isinstance(exc, socket.timeout):
+                raise _StatusReplyTimeout('保护执行器未确认：'+str(exc)) from exc
             raise RuntimeError('保护执行器未确认：'+str(exc)) from exc
         finally:
             end_usage=resource.getrusage(resource.RUSAGE_THREAD)
@@ -69,11 +77,21 @@ class ProtectionClient:
                 self.query_history.append(record)
                 if 'error' in record:self.last_query_failure=record
 
+    def _poll_status(self):
+        try:
+            return self._request('status')
+        except _StatusReplyTimeout:
+            # Only the background read gets a second socket. Do not refresh
+            # the cached timestamp, extend the deadline or retry commands.
+            if self.closed.is_set() or time.monotonic()-self.received >= .3:
+                raise
+            return self._request('status')
+
     def _poll(self):
         logged=None;last_log=0.
         while not self.closed.is_set():
             try:
-                status=self._request('status')
+                status=self._poll_status()
                 # Hash only on this diagnostic thread, never under the gateway
                 # lock or in motor/control request handling.
                 self.identity=self._runtime_identity(status)
@@ -125,6 +143,13 @@ class ProtectionClient:
         # Explicit estop must also be able to cancel a session whose runtime died.
         status=self._request('status')
         return self._request('cancel',generation=status['generation'])
+
+    def awaiting_first_connection(self):
+        with self.diagnostic_lock:
+            last = self.query_history[-1] if self.query_history else {}
+            return (not self.ever_connected and not self.received and not self.generation
+                    and last.get('action') == 'status' and last.get('phase') == 'connect'
+                    and last.get('errno') in (errno.ENOENT, errno.ECONNREFUSED))
 
     def snapshot(self):
         value=dict(self.cached)

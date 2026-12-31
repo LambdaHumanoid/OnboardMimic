@@ -2,6 +2,8 @@
 
 English · [简体中文](CONTROL_EXTENSIONS_zh.md)
 
+This guide covers SONIC. For Anchor 1 or a dual-controller installation, see [Anchor 1 setup and controls](../onboardmimic/backends/anchor1/README.md), [recording and replay](../lab/README_en.md#anchor-1) and [SkyDive](SKYDIVE.md).
+
 **Installation checks → Connect services → Prepare posture → Start SONIC → Planner or PICO Pose.** PICO is optional; Planner works without a headset.
 
 This guide covers the OnboardMimic layout on the `main` branch. Do not copy source over a running installation; follow the [upgrade guide](UPGRADE.md).
@@ -31,7 +33,7 @@ ssh -N -L 8769:127.0.0.1:8769 -L 8773:127.0.0.1:8773 USER@ROBOT_HOST
 
 ### Follow the console sequence
 
-Desktop routes are `/` or `/real`; mobile routes are `/remote` or `/real/remote`. Use landscape on phones: left joystick walks, right joystick turns; releasing clears that input. Select `lan` in the wizard for direct phone access, or use [manual LAN setup](#lan-access). Desktop SSH access remains available.
+The desktop console uses `/real` for Planner and Pose and `/sim` for SkyDive. Both control the same robot. Mobile routes append `/remote`. The original `/` and `/remote` links still work. Use landscape on phones: left joystick walks, right joystick turns; releasing clears that input. Select `lan` in the wizard for direct phone access, or use [manual LAN setup](#lan-access). Desktop SSH access remains available.
 
 1. **Connect services:** reliably support the robot first. The workflow checks feedback, requests release of Unitree's original motion mode if necessary, then starts the bridge. Allow about three seconds for admission checks. Wait for services connected and Prepare posture enabled. This does not prepare posture or start SONIC.
 2. **Prepare posture:** explicitly request it with reliable support. Wait for physical completion of the three-second interpolation.

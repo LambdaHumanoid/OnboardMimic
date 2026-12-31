@@ -16,10 +16,10 @@
 OnboardMimic integrates existing humanoid motion controllers on the robot itself,
 providing unified deployment, runtime management and teleoperation interfaces for
 low-latency motion control and outdoor mobile teleoperation. It currently supports
-Unitree G1 and SONIC.
+SONIC and Anchor 1 on Unitree G1.
 
 > OnboardMimic 将已有的人形运动控制器集成到机器人本机，提供统一的部署、运行管理与遥操接口，
-> 面向低时延运动控制和室外移动遥操。当前支持 Unitree G1 与 SONIC。
+> 面向低时延运动控制和室外移动遥操。当前支持在 Unitree G1 上运行 SONIC 和 Anchor 1。
 
 Here, S0 means the low-level motion layer responsible for balance, whole-body
 execution and teleoperation. The platform's contribution is deployment and

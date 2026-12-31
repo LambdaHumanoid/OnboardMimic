@@ -37,6 +37,13 @@ class NativeClient:
 
 
 class Replay:
+    backend_id = 'sonic'
+    check_model = staticmethod(compatible)
+
+    def require_standing(self, live):
+        if not live['loaded_parameters'].get('is_using_encoder'):
+            raise ValueError('Live Planner encoder required for replay return')
+
     def __init__(self, gateway, path, client_factory=NativeClient, clock=time.monotonic, start_worker=True):
         from .replay_loader import PlanLoader
         self.loader=PlanLoader()
@@ -71,7 +78,7 @@ class Replay:
             if self.busy: raise ValueError('Stop existing replay before loading')
             try: live,_=self.live()
             except ValueError: live=None
-            if live is not None: compatible(plan['spec'],live)
+            if live is not None: self.check_model(plan['spec'],live)
             self.model_verified=live is not None
             self.plan=plan;self.state='loaded';self.reason='';self.detail='';self.owner=None;self.frame=None;self.commit=None
             self.diagnostic_id=None;self.native_status=None;self.operator_return=False;self.admission_failure=None
@@ -81,7 +88,7 @@ class Replay:
     def _admit(self, initial=False):
         g=self.g
         g.refresh_feedback()
-        if not g.physical or g.backend.id!='sonic' or g.phase!='active' or not g.alive(): raise ValueError('Active owned physical SONIC required')
+        if not g.physical or g.backend.id!=self.backend_id or g.phase!='active' or not g.alive(): raise ValueError('Active owned physical WBC required')
         mode_pending=bool(g.mode_pending)
         ready=g.feedback_ready()
         telemetry=g.telemetry()
@@ -105,7 +112,7 @@ class Replay:
         if (any(p.get(k) is not True for k in ('configured','fresh','armed')) or
             any(p.get(k) is not False for k in ('fenced','estopped','takeover_requested')) or p.get('error')):
             raise ValueError('Protected writer unavailable')
-        live,_=self.live(include_sample=False);compatible(self.plan['spec'],live)
+        live,_=self.live(include_sample=False);self.check_model(self.plan['spec'],live)
         identity=p.get('recording_identity',{})
         if (p.get('wbc_pid')!=g.process.pid or identity.get('wbc_pid')!=g.process.pid
             or identity.get('bridge_pid')!=p.get('bridge_pid') or identity.get('generation')!=p.get('generation')
@@ -115,7 +122,7 @@ class Replay:
         if self.binding is not None and not initial and binding!=self.binding: raise ValueError('Replay authority generation changed')
         if not initial and g.input_mode!='replay':raise ValueError('Replay lost mode ownership')
         if initial:
-            if not live['loaded_parameters'].get('is_using_encoder'):raise ValueError('Live Planner encoder required for replay return')
+            self.require_standing(live)
             if not g.policy_feedback or g.clock()-g.policy_feedback[0]>.25 or g.policy_feedback[1].get('mode')!='planner' or g.policy_feedback[1].get('playing') is not True:
                 raise ValueError('Actual Planner feedback required')
             if not g.stationary(g.telemetry()) or (g.lease.owner and g.lease.owner!=self.owner and g.lease.deadline>g.clock()):
@@ -190,6 +197,9 @@ class Replay:
             stop_boundary='owned_wbc_exited_and_protected_writer_terminal_not_contact_verified',
             task_lifetime='runtime_owned',browser_lease_required=False)
 
+    def matches_sample(self, frame, sample):
+        return True
+
     def _progress(self):
         try:
             live,last=self.live();receiver=self.g.native_consumption
@@ -213,6 +223,8 @@ class Replay:
                 # The bounded queue contains already committed execution history.
                 # Its drain time must not erase frames that were valid on arrival.
                 # Current feedback/consumption freshness remains enforced in step().
+                if not self.matches_sample(frame,sample):
+                    self.stop('consumption_mismatch');return
                 expected=0 if self.frame is None else self.frame+1
                 if frame>expected:
                     self.detail=json.dumps(dict(expected_frame=expected,received_frame=frame,

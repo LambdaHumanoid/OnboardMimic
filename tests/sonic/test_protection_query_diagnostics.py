@@ -3,6 +3,8 @@ import json
 import os
 import struct
 import threading
+import socket
+import time
 import unittest
 from unittest.mock import Mock, patch
 from onboardmimic.core.protection.client import ProtectionClient
@@ -34,6 +36,40 @@ class QueryDiagnosticsTest(unittest.TestCase):
                 self.assertEqual(snapshot['recent'][-1]['phase'],'complete')
                 sent=json.loads(s.sendall.call_args.args[0]);self.assertEqual(sent['diagnostic_id'],snapshot['recent'][-1]['id'])
                 self.assertEqual(snapshot['server'],{'failures':0})
+
+    def test_lost_reply_rechecks_status_and_honors_fence(self):
+        c=self.client();c.closed=threading.Event();c.received=time.monotonic()
+        lost=self.socket();lost.recv.side_effect=socket.timeout('lost')
+        retry=self.socket();retry.recv.return_value=b'{"protocol":1,"ok":true,"fenced":true,"armed":false}'
+        with patch('onboardmimic.core.protection.client.socket.socket',side_effect=[lost,retry]):
+            self.assertTrue(c._poll_status()['fenced'])
+        self.assertFalse(c.snapshot()['armed'])
+        self.assertEqual([x['action'] for x in c.query_history],['status','status'])
+        self.assertEqual(c.last_query_failure['phase'],'receive')
+
+    def test_lost_bridge_never_extends_last_good_sample(self):
+        for age,attempts in [(0.,2),(.31,1)]:
+            c=self.client();c.closed=threading.Event();c.received=time.monotonic()-age
+            before=c.received
+            lost=self.socket();lost.recv.side_effect=socket.timeout('lost')
+            with patch('onboardmimic.core.protection.client.socket.socket',return_value=lost):
+                with self.assertRaises(RuntimeError):c._poll_status()
+            self.assertEqual(lost.recv.call_count,attempts)
+            self.assertEqual(c.received,before)
+            with patch('time.monotonic',return_value=before+.301):
+                self.assertFalse(c.snapshot()['fresh'])
+
+    def test_control_commands_and_rejections_are_not_retried(self):
+        for action in ('reset','cancel','arm','status'):
+            c=self.client();c.closed=threading.Event();c.received=time.monotonic()
+            s=self.socket()
+            if action=='status':s.recv.return_value=b'{"ok":false,"error":"denied"}'
+            else:s.recv.side_effect=socket.timeout('lost')
+            with patch('onboardmimic.core.protection.client.socket.socket',return_value=s):
+                with self.assertRaises(RuntimeError):
+                    if action=='status':c._poll_status()
+                    else:c._request(action)
+            self.assertEqual(s.sendall.call_count,1)
 
     def test_bounded_metadata_does_not_copy_request_payload(self):
         c=self.client();s=self.socket()

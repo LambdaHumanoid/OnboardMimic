@@ -11,9 +11,9 @@ from onboardmimic_lab.console import make_server
 
 
 class CollectorFixture:
-    def __init__(self):self.actions=[];self.state='idle';self.camera_ready=False;self.feedback_ready=True;self.record_ready=True
+    def __init__(self):self.actions=[];self.state='idle';self.camera_ready=False;self.feedback_ready=True;self.record_ready=True;self.supported=True
     def status(self):return dict(enabled=True,state=self.state,counts={},pending=[],elapsed_s=0,episode_id='fixture',camera=dict(ready=self.camera_ready),error=getattr(self,'error',''))
-    def runtime_status(self):return dict(state='active',input_mode='pose',pose_input_ready=True,feedback_continuity=dict(ready=self.feedback_ready),lab=dict(record_ready=self.record_ready))
+    def runtime_status(self):return dict(state='active',input_mode='pose',pose_input_ready=True,feedback_continuity=dict(ready=self.feedback_ready),lab=dict(record_ready=self.record_ready,recording_supported=self.supported,replay_supported=self.supported,backend_label='SONIC' if self.supported else 'Anchor 1',supported_wbcs=[dict(id='sonic',label='SONIC')]))
     def command(self,value):
         self.actions.append(value)
         if value['action']=='start':self.state='recording'
@@ -65,6 +65,13 @@ with ExitStack() as stack:
             expect(frame.locator('#collection-state')).to_have_attribute('data-state','discarded')
             expect(frame.locator('#collection-error')).to_be_empty()
             expect(frame.locator('#episode-start')).to_be_enabled()
+            client.supported=False
+            expect(frame.locator('#lab-unsupported')).to_contain_text('不支持数采与回放')
+            expect(frame.locator('#lab-unsupported')).to_contain_text('SONIC')
+            expect(frame.locator('#collection-view')).not_to_be_visible()
+            client.supported=True
+            expect(frame.locator('#lab-unsupported')).not_to_be_visible()
+            expect(frame.locator('#collection-view')).to_be_visible()
             frame.locator('#episode-task').fill('iframe integration fixture')
             frame.locator('#episode-start').click()
             frame.locator('#collection-state[data-state="recording"]').wait_for()

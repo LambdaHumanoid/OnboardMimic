@@ -5,7 +5,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
   const src=fs.readFileSync('lab/src/onboardmimic_lab/static/'+file,'utf8');
   const native=file==='native-replay.js';
   const begin=src.indexOf(native?' async function post(':' async function command(');
-  const end=src.indexOf(native?' async function query(':file==='replay.js'?" $('replay-episode').onchange":" document.addEventListener('lab-language-change'",begin);
+  const end=src.indexOf(native?' async function query(':file==='replay.js'?" $('replay-episode').onchange":" for(const id of ['task-name'",begin);
   let token='one',sessions=0,posts=0,failSession=false;
   const ctx={AbortSignal,console,fetch:async(url,opts)=>{
    if(url==='/api/session'){sessions++;assert.equal(opts.cache,'no-store');if(failSession)throw Error('offline');return {ok:true,json:async()=>({token})};}

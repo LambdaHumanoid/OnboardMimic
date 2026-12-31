@@ -30,6 +30,7 @@ with open(os.environ['CHECK_LOG'], 'a') as log:
                 ('core', 'tests/runtime'), ('release', 'tests'),
                 ('console', 'tests/console'), ('protection', 'tests/protection'),
                 ('deployment', 'tests/deployment'),
+                ('anchor1','tests/anchor1'), ('reference','tests/reference_wbc'),
                 ('pico', 'tests/pico'), ('sonic', 'tests/sonic'),
                 ('lab', 'lab/tests'),
             ):
@@ -57,4 +58,4 @@ with open(os.environ['CHECK_LOG'], 'a') as log:
                     self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
                     stages = [json.loads(line) for line in log.read_text().splitlines()]
                     self.assertEqual(stages, ['core', 'safety', 'release', 'console', 'protection', 'deployment']+
-                                     (['pico', 'sonic', 'lab', 'execution'] if mode == '--all' else []))
+                                     (['anchor1', 'reference', 'pico', 'sonic', 'lab', 'execution'] if mode == '--all' else []))

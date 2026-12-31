@@ -10,6 +10,7 @@ python="$("$python" -c 'import os, sys; print(os.path.abspath(sys.executable))')
 mapfile -t base_tests < <("$python" -c 'from pathlib import Path; print("\n".join("tests."+p.stem for p in sorted(Path("tests").glob("test_*.py"))))')
 "$python" -m unittest "${base_tests[@]}" -q
 modules=(console protection deployment)
+if [[ "$mode" == --all ]]; then modules+=(anchor1 reference_wbc); fi
 if [[ "$mode" != --core ]]; then modules+=(pico sonic); fi
 for module in "${modules[@]}"; do
     "$python" -m unittest discover -s "tests/$module" -t . -p 'test_*.py' -q

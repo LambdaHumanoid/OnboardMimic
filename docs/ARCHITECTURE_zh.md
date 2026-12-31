@@ -2,8 +2,7 @@
 
 [English](ARCHITECTURE.md) · 简体中文
 
-OnboardMimic 负责集成已有的人形 S0 运控。目前实现的真机组合只有 **Unitree G1 + SONIC**。
-测试里另有双关节本体和不同协议的模拟控制器，用来验证模块边界；它们不是新增的真机支持。
+OnboardMimic 在 **宇树 G1** 上支持 **SONIC 和 Anchor 1**。两个控制器共用控制权管理、状态反馈和保护桥。每次由一个 WBC 控制本体，停止控制后可在控制台切换。
 
 ## 模块分工
 
@@ -14,6 +13,7 @@ OnboardMimic 负责集成已有的人形 S0 运控。目前实现的真机组合
 | `inputs/pico/` | PICO SDK 容器、人体追踪接收、设备配置、只读骨架预览 | SONIC 姿态编码、机器人准入和控制权 |
 | `robots/unitree_g1/` | 29 关节反馈和阈值、ROS/DDS、宇树模式连接、原生桥接、单发送源准入 | SONIC 模型转换与 Planner 消息格式 |
 | `backends/sonic/` | 启动配置、SONIC 协议、进度解码、PICO→SONIC 映射、模型清单、构建与安装打包 | 控制台布局、其他本体的硬件假设 |
+| `backends/anchor1/` | MotionBricks Planner、PICO Pose、SkyDive、动作 token 回放 | 直接发布电机指令 |
 
 SONIC 原生程序包含 G1 专属策略代码。适配新机器人需要对应的模型、原生实现和硬件适配器。
 
@@ -31,8 +31,7 @@ robot, backend = select('unitree_g1', 'sonic')
 安装的 API 和控制台服务记录同一组 `--robot` / `--backend`，新安装统一使用 `onboardmimic*` 服务名。
 控制台发现后台的本体/后端不匹配会拒绝启动；急停仍可以尝试发送。
 
-安装入口调用 `backend.installer(robot)`。当前支持指定 Orin NX 上的 G1/SONIC：JP5 安装包和独立的 [JP6 运行包与源码安装](JETPACK6.md)。
-安装完成不等于获得运动许可：开机只启动空闲 API 和页面，连接、准备姿态、启动策略仍分别手动执行。
+安装向导提供 `--wbc sonic`、`--wbc anchor1` 和 `--wbc both`。安装两款控制器后，可在停控状态下通过控制台切换。开机时 API 和页面处于空闲状态，连接、准备姿态和启动控制器分别执行。详见[安装与自检](../onboardmimic/backends/anchor1/README.md)。
 
 ## Lab 与执行控制权
 
@@ -54,15 +53,16 @@ OM 负责机载回放时序、实时反馈/历史、独占控制和受保护输�
 以及 `switching`。注册信息表示适配能力，不代表模型已经就绪或硬件已连接。
 实际运行的组合与状态仍以 `GET /api/controller` 为准。
 
-当前服务返回 `switching.supported: false`，原因是 `service_configuration_required`。
-下拉框可以展开，显示部署时配置和不可选的“敬请期待”；更换支持的组合需在停止控制器后同步配置两项服务。
-目前没有改变运行组合的 HTTP 接口，也不会由页面自动重启服务。
+运行端通过 `backend_switch` 声明停止状态下的 WBC 切换能力。
+`select_backend` 复用控制接口的鉴权与 ticket。运行端在生命周期锁内保留切换请求，
+拦截新的启动，检查控制停止且保护桥急停得到新鲜确认，再在控制锁外校验目标资源。
+旧传输、追踪工作进程与回放资源关闭后，替换 Python 进程；新运行端以停止状态启动，
+独立初始化增益、历史与模式。新运行端就绪后才将选择保存到
+`~/.config/onboardmimic/backend-selection.json`，服务重启后保留选择。
+预检查期间仍可急停；切换本身不准备姿态、不启动 WBC。本体仍固定为已安装本体。
 
-`console/static/platform.js` 在 `window.onboardMimicPlatform` 上预留
-`setSelectionHandler(async pair => …)`，供后续生命周期切换实现接入。
-前端同时要求绑定处理函数、服务端声明支持、运行组合匹配、控制器停止且没有策略进程，才允许更改选择。展开下拉框不发送控制请求。
-不兼容组合不可选择；应用后重新读取服务端配置。处理函数还须在服务端重新检查控制权和停止状态，
-原子地应用配置，并保留用户手动准备和启动的流程。仅绑定前端处理函数不能开启当前版本的切换。
+控制台展示全部已注册 WBC，SONIC 版本作为独立选项。
+Lab 能力元数据列出支持的 WBC 版本；不支持的控制器在 Lab 嵌入窗口位置显示支持说明。
 
 ## 新增本体
 
@@ -153,3 +153,48 @@ python3 onboardmimic/robots/unitree_g1/native_bridge/differential_test.py \
 ```
 
 离线测试之后，按[验证流程](VALIDATION.md)完成目标机安装、推理、开机和动作验收。
+
+## 多 WBC 接入边界
+
+`WBCBackend` 是控制器接入接口；`S0Backend` 保留为同一类型的兼容名称。
+构造 Adapter 只读取元数据，不连接硬件、不启动进程。OM 运行层持有控制权、
+进程生命周期、反馈安全检查、保护接管和停机证据，Adapter 不能通过声明能力跳过这些检查。
+
+- 回放：Adapter 声明 `supports_reference_replay`，实现环境校验、子进程回放配置和执行器工厂。
+  OM 仍要求配置保护通道，并在切换版本时检查进程已停止、回放空闲。
+- 录制：`recording_status(gateway, context)` 返回实际执行证据对应的就绪状态。
+  默认不支持录制；公共运行层再次检查控制状态、反馈有效性、新鲜度和快照一致性。
+  SONIC 的原生消费接收器及其协议留在 SONIC Adapter 内。
+- 版本：公共状态使用 `wbc_version`，操作使用 `select_wbc_version`，参数仍为 `model`。
+  `sonic_model` 与 `select_sonic_model` 保留给已有 SONIC 客户端；后者不能操作其他 WBC。
+- 测试：`tests/runtime/test_wbc_boundary.py` 使用纯软件双关节本体与替代 WBC，
+  验证默认拒绝、版本互斥、反馈失效和公共录制门槛，不执行真机动作。
+
+输入模式由各 WBC 的 `modes` 与 `initial_mode` 明确声明，不要求同时存在 Planner 和 Pose，
+也不要求存在 Planner。同名模式不代表相同的指令格式或执行逻辑。
+`InputMode` 定义切换超时、回退目标、进入前是否需站稳，以及停止时保持、回退或结束控制。
+模式集合、默认模式和回退链会在接入时校验；不存在的回退目标及循环回退会被拒绝。
+
+SONIC 的姿态输入检查、Pose 过渡确认、Planner 指令生成均位于 SONIC Adapter 中。
+公共层负责新鲜反馈确认、切换期间的指令互斥及超时处理；无回退模式时调用现有保护退出路径。
+初次启动也调用模式输入检查，因此 Pose-only 控制器不能跳过输入就绪检查。
+`select_input_mode` 接收 WBC 自己的模式 ID。回放停止由 `replay_return` 交给适配器，
+SONIC 保持原有末帧过渡回 Planner 的实现。
+
+控制台现有 Planner/Pose 展示字段保留兼容，通用状态新增 `input_modes`、`initial_mode`
+及 `mode_command_allowed`。其他模式的专用操控界面与参考输入协议随具体 WBC 接入实现。
+新的参考输入应由其 Adapter 定义，不能默认采用 SONIC 的 64 维 motion token。
+
+### 只有 Pose 模型时的站立待命
+
+`StandingPoseBackend` 提供“站立待命 → Pose → 站立待命”的接入模板。
+初始模式使用 `planner` 兼容原有控制台入口，但 `role=standing`、标签为“站立”，
+且不声明 Planner 模型能力，不接受行走和转向指令。
+启动不依赖人体追踪；必须确认新鲜的站立执行反馈、直立状态、低关节速度及本体定义的站姿误差。
+确认后仍需站稳，才允许手动进入 Pose。停止遥操或输入失联请求回到站立；恢复输入不自动重入 Pose。
+站立接管超时或失效走公共保护退出。
+
+具体 WBC 实现 `standing_reference`、`pose_input_ready` 和经验证的站姿关节误差阈值，
+并在自身 transport 中完成站立启动与模式过渡。站立与 Pose 使用同一个受保护输出通道；
+模板本身不写电机，也不假设某个关节位置就是所有本体的直立姿态。
+当前通过双关节软件适配器验证该流程，真实站立实现随新 WBC 接入。

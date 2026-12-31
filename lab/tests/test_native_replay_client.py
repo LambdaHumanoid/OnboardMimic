@@ -53,6 +53,17 @@ class NativeReplayTest(unittest.TestCase):
             bad=deepcopy(done);bad['planner_handoff'][key]=value
             with self.assertRaises(ValueError):self.manager._accept(bad)
 
+    def test_external_plan_after_stop_is_read_only(self):
+        self.start()
+        self.manager._accept(status(self.plan,'stopped',11,1,ack=True))
+        other=dict(self.plan,episode='openlambda')
+        self.client.controller.return_value=dict(state='active',backend='anchor1',pids=[1],
+            execution=status(other,'running',12,0))
+        snapshot=self.manager.poll()
+        self.assertTrue(snapshot['connected'] and snapshot['controller_running'])
+        self.assertFalse(snapshot['owned'] or snapshot['can_stop'] or snapshot['can_start'])
+        self.assertEqual(snapshot['status']['plan_id'],plan_digest(other))
+
     def test_second_replay_after_confirmed_planner_handoff(self):
         self.start()
         done=status(self.plan,'completed',11,2)

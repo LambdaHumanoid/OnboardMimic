@@ -14,6 +14,39 @@ from tests.fixtures import NativeLifecycle
 
 
 class OperationVoiceTests(unittest.TestCase):
+    def test_anchor_web_and_controller_announce_only_confirmed_voice_modes(self):
+        from onboardmimic.backends.anchor1.adapter import AnchorBackend
+        now = 100.
+        g = NativeLifecycle([0.]*29, Mock(), Mock(), Mock(), backend=AnchorBackend(), clock=lambda:now)
+        g.phase = 'active'
+        g.operation_voice = Mock()
+        g.pose_reader = Mock()
+        g.pose_reader.snapshot.return_value = dict(ready=True)
+        g.alive = g.feedback_safe = g.feedback_ready = g.stationary = Mock(return_value=True)
+        g.backend.standing_confirmed = Mock(return_value=True)
+        g.backend.standing_failure = Mock(return_value=None)
+        for source, mode in [('web','pose'), ('controller','planner'),
+                             ('controller','pose'), ('web','planner'), ('web','skydive')]:
+            g.operation_voice.notify.reset_mock()
+            old_epoch = g.epoch
+            if source == 'controller':
+                g.select_local_mode(mode, now+.1)
+            else:
+                g.select_mode(mode, {'ticket':str(now)+':web'})
+            now += .2
+            feedback = dict(mode=mode, playing=True, transition_complete=True, mode_request_epoch=old_epoch)
+            g.policy_feedback = (now, feedback)
+            g.tick_mode(now)
+            g.operation_voice.notify.assert_not_called()
+            feedback['mode_request_epoch'] = g.epoch
+            g.tick_mode(now)
+            self.assertFalse(g.mode_pending)
+            if mode == 'skydive':
+                g.operation_voice.notify.assert_not_called()
+            else:
+                g.tick_mode(now)
+                g.operation_voice.notify.assert_called_once_with(mode, g.epoch+':'+mode)
+
     def test_preference_persists_and_suppresses_mode_and_recording(self):
         with tempfile.TemporaryDirectory() as tmp:
             settings = Path(tmp)/'voice.json'
@@ -34,6 +67,7 @@ class OperationVoiceTests(unittest.TestCase):
     def test_modes_wait_for_confirmation_and_only_announce_once(self):
         now = 100.
         g = NativeLifecycle([0.]*29, Mock(), Mock(), Mock(), clock=lambda:now)
+        g.phase = "active"
         g.operation_voice = Mock()
         g.pose_reader = Mock()
         g.pose_reader.snapshot.return_value = dict(ready=True)
@@ -51,6 +85,7 @@ class OperationVoiceTests(unittest.TestCase):
 
     def test_audio_failure_cannot_fail_mode_transition(self):
         g = NativeLifecycle([0.]*29, Mock(), Mock(), Mock(), clock=lambda:100.)
+        g.phase = "active"
         g.operation_voice = Mock();g.operation_voice.notify.side_effect = RuntimeError('speaker unavailable')
         g.begin_mode('planner');g.policy_feedback=(100.2, dict(mode='planner', playing=True))
         g.tick_mode(100.2)
@@ -81,13 +116,17 @@ class OperationVoiceTests(unittest.TestCase):
                         conn.sendall(b'{"protocol":1,"ok":true,"queued":true}')
                     done.set()
                 t=threading.Thread(target=serve);t.start()
-                v=OperationVoice(path)
+                events=[]
+                v=OperationVoice(path, history=events)
                 try:
                     self.assertTrue(v.notify('pose','mode:1'))
                     self.assertTrue(done.wait(2))
                     self.assertEqual(received,[dict(protocol=1,action='operation_voice',clip='pose')])
                     self.assertFalse(hasattr(v,'cached'))
                 finally:v.close();t.join()
+                self.assertEqual([e['stage'] for e in events], ['queued','bridge'])
+                self.assertTrue(events[1]['accepted'])
+                self.assertLessEqual(events[1]['start_ns'],events[1]['end_ns'])
 
     def test_http_recording_notifications_are_authenticated_and_not_motion(self):
         g=Gateway([]);g.operation_voice=Mock();g.operation_voice.recording.return_value={'queued':True}

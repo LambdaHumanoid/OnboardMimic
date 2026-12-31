@@ -2,6 +2,8 @@
 
 English · [简体中文](DEPLOYMENT_zh.md)
 
+This guide covers SONIC. For Anchor 1 or a dual-controller installation, see [Anchor 1 setup and controls](../onboardmimic/backends/anchor1/README.md), [recording and replay](../lab/README_en.md#anchor-1) and [SkyDive](SKYDIVE.md).
+
 **Install → Configure communication → Open console → Connect services → Prepare posture → Start SONIC.**
 
 Target: G1 29-DOF body, Orin NX 16 GB, JetPack 5 / L4T 35.3.1, CUDA 11.4 and TensorRT 8.5.2. Unless stated otherwise, run commands as the robot's regular user from the `OnboardMimic` root.

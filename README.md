@@ -6,23 +6,30 @@
 
 **An Onboard S0 Platform for Humanoid Robots / 人形机器人的板载 S0 平台**
 
-> 🚀 **SONIC onboard today. SuperMimic is next on our roadmap.**
+> 🚀 **[v0.3.0](docs/releases/v0.3.0.md) · Anchor 1 + SkyDive**
 >
-> **SONIC 已实现板载部署，下一站计划接入 SuperMimic。**
+> **Full-body teleoperation, recording and mobile manipulation on G1**<br>
+> **G1 全身遥操、数采与移动操作**
 
-SONIC is our first onboard controller. Run it on your G1’s own Jetson: keep the robot’s cerebellum onboard, with JetPack 5/6 deployment tools, bilingual desktop/mobile consoles and PICO full-body teleoperation.
+Run [Anchor 1](#anchor-skydive) on your G1’s Jetson. Walk with Planner, switch to Pose for PICO full-body teleoperation, or use [SkyDive](docs/SKYDIVE.md) to move and manipulate objects from the browser. Record the whole task in [Lab](#lab).
 
-> SONIC 是首个板载控制器，目前支持 **Unitree G1**：让机器人的“小脑”运行在自身 Jetson 上，配套 JetPack 5/6 部署工具、中英文电脑/手机控制台与 PICO 全身遥操。
+> 在 G1 的机载 Jetson 上运行 [Anchor 1](#anchor-skydive)。用 Planner 行走，切换 Pose 进行 PICO 全身遥操，也可以通过 [SkyDive](docs/SKYDIVE.md) 在浏览器里控制机器人移动、伸手和抓取。整个任务可在 [Lab](#lab) 中连续录制。
 
 https://github.com/user-attachments/assets/6afc6f3e-d37e-4cd0-8d34-da85d1bc39bf
 
-[📚 Documentation / 文档](docs/README.md) · [🚀 Get started / 开始使用](#get-started) · [📦 Download v0.2.1 / 下载](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.1) · [🤝 Community / 社区](#community) · [🧪 Lab](#lab) · [🎮 Console / 控制台](#consoles) · [🧩 Architecture / 架构](docs/ARCHITECTURE.md)
+[📚 Documentation / 文档](docs/README.md) · [🚀 Get started / 开始使用](#get-started) · [📦 v0.3.0 release notes / 发布说明](docs/releases/v0.3.0.md) · [🤝 Community / 社区](#community) · [🧪 Lab](#lab) · [🎮 Console / 控制台](#consoles) · [🧩 Architecture / 架构](docs/ARCHITECTURE.md)
 
-OM and Lab share the root [`VERSION`](VERSION). Use the v0.2.1 package for your JetPack version and follow the [documentation index](docs/README.md).
+[Install v0.3.0 from source](onboardmimic/backends/anchor1/README.md) · [Record and replay](lab/docs/pipeline_en.md) · [Use SkyDive](docs/SKYDIVE.md)
 
-> OM 与 Lab 统一使用根目录 `VERSION`。请按 JetPack 版本选择 v0.2.1 安装包，操作指南见[文档索引](docs/README.md)。
+> [从源码安装 v0.3.0](onboardmimic/backends/anchor1/README.md) · [数采与回放](lab/docs/pipeline.md) · [使用 SkyDive](docs/SKYDIVE.md)
 
 ## 📰 News / 更新
+
+<a id="v030"></a>
+
+- **[v0.3.0](docs/releases/v0.3.0.md) · Anchor 1 + SkyDive.** Anchor 1 now supports walking with MotionBricks Planner and full-body teleoperation with PICO Pose, with data collection and replay on G1 in both modes. SkyDive adds web-based control for mobile manipulation.
+
+> **v0.3.0 · Anchor 1 + SkyDive。** 新增 Anchor 1 的 MotionBricks Planner 行走和 PICO Pose 全身遥操，两种模式均支持数采与真机回放。同时推出 SkyDive，支持通过网页控制机器人进行移动操作。
 
 <a id="v021"></a>
 
@@ -44,6 +51,21 @@ OM and Lab share the root [`VERSION`](VERSION). Use the v0.2.1 package for your 
 
 > **v0.1.0 · 首个板载控制器：SONIC。** 提供面向 G1 / JP5 的预编译安装包，配套中英文电脑和手机控制台，支持 **Planner 行走**与可选 **PICO Pose 全身遥操**。[安装与控制说明](docs/CONTROL_EXTENSIONS_zh.md)。
 
+<a id="anchor-skydive"></a>
+
+## Anchor 1 & SkyDive / 全身控制与移动操作
+
+🎬 **[Watch on Xiaohongshu · G1 walks up to a cabinet, picks up a blue bag and places it in a drawer](https://www.xiaohongshu.com/explore/6b242405000000001600a5f6)**<br>
+**[小红书真机演示 · G1 走近柜子，抓起蓝色袋子放入抽屉](https://www.xiaohongshu.com/explore/6b242405000000001600a5f6)**
+
+**[Anchor 1](https://github.com/ArchonRobotics/anchor)** uses [MotionBricks Planner](onboardmimic/backends/anchor1/README.md#planner) for walking and turning. Once steady, press left **X** to switch between Planner and PICO Pose. Right **A** starts or stops recording the current Lab task.
+
+**[SkyDive](docs/SKYDIVE.md)** puts four camera views beside controls for stepping, turning, reaching and grasping. Customize the task guide and connect your cameras and end effectors. On the robot, `/sim` opens SkyDive and controls the same hardware as `/real`.
+
+> **Anchor 1** 通过 [MotionBricks Planner](onboardmimic/backends/anchor1/README.md#planner) 行走和转向。站稳后按 PICO 左手柄 **X** 切换 Planner 与 Pose 全身遥操，按右手柄 **A** 启停 Lab 当前任务的数采。
+>
+> **[SkyDive](docs/SKYDIVE.md)** 将四路相机视角和迈步、转身、伸手、抓取按钮放在同一页面。相机、末端和任务指引均可自定义。机载控制台的 `/sim` 打开 SkyDive，与 `/real` 控制同一台真机。
+
 ## 📝 TODO / 计划
 
 - [ ] **Integrate SuperMimic as an onboard backend. / 接入 SuperMimic 板载后端。**
@@ -53,7 +75,7 @@ OM and Lab share the root [`VERSION`](VERSION). Use the v0.2.1 package for your 
 
 ## 📡 Let your Wi-Fi take a coffee break / 让 Wi-Fi 歇一会儿
 
-**Onboard deployment. Easier to use. Starting with SONIC.** OnboardMimic keeps the motion-control loop off Wi-Fi. We’re starting with SONIC on G1: adapting its planner and policy to the robot’s existing JetPack 5 system and bringing deployment tools, runtime management and control interfaces together. Your laptop gets to be a remote control. Your robot gets to do its own balancing.
+**The control loop runs on G1.** The onboard Jetson runs SONIC or Anchor 1 using live robot feedback. Your laptop, phone or PICO headset sends instructions or tracking data. The first controller we brought onboard was SONIC.
 
 Why does this matter? Official SONIC supports onboard deployment, but its [G1 Orin setup](https://nvlabs.github.io/GR00T-WholeBodyControl/getting_started/installation_deploy.html) requires **JetPack 6 and TensorRT 10.7**. For a G1 still on JP5, the [flashing guide](https://nvlabs.github.io/GR00T-WholeBodyControl/references/jetpack6.html) involves removing the back cover and NVMe SSD, flashing the system and module firmware, then reassembling the robot. You wanted to install software; now there is a screwdriver on the desk.
 
@@ -61,7 +83,7 @@ Running SONIC on an external GPU computer avoids that onboard setup, but puts ne
 
 With OnboardMimic’s SONIC backend, the control loop stays on the robot’s Jetson, using the supported JP5 or JP6 installation path below. The laptop or phone sends commands; PICO sends body tracking. Remote commands and tracking still need a network, but the local motion-control loop no longer takes the round trip.
 
-> **实现板载部署，更好用。先从 SONIC 开始。** OnboardMimic 将运控闭环留在机器人本机，不再绕经 Wi-Fi。我们先将 SONIC 的规划器和策略适配到 G1 现有的 JetPack 5 系统，并提供配套部署工具、运行管理和操控界面。电脑负责遥控，机器人负责自身平衡。
+> **运控闭环运行在 G1 本机。** 机载 Jetson 根据机器人实时反馈运行 SONIC 或 Anchor 1。电脑、手机和 PICO 负责发送操作指令或追踪数据。SONIC 是 OM 最早接入的控制器。
 >
 > 为什么需要这些工作？SONIC 官方支持板载部署，但其 [G1 Orin 部署指南](https://nvlabs.github.io/GR00T-WholeBodyControl/getting_started/installation_deploy.html)要求 **JetPack 6 和 TensorRT 10.7**。仍在使用 JP5 的 G1，按[刷机教程](https://nvlabs.github.io/GR00T-WholeBodyControl/references/jetpack6.html)需要拆背板、取出 NVMe SSD、刷系统和模块固件，再装回去。只是想装个运控，先拿起了螺丝刀。
 >
@@ -69,40 +91,38 @@ With OnboardMimic’s SONIC backend, the control loop stays on the robot’s Jet
 >
 > 使用下方支持的 JP5 或 JP6 安装路径，OnboardMimic 的 SONIC 后端让运控闭环留在机器人自身 Jetson 上。电脑和手机负责发指令，PICO 负责提供人体追踪；这些数据仍需网络传输，但本机运控闭环不再经过网络往返。
 
-SONIC is our first onboard controller, with **SuperMimic planned as the next backend** and more controllers to follow. Robot adapters, controllers and input devices are separate modules to support those integrations. The algorithms and pretrained models remain the work of their original authors. [How the platform fits together →](docs/ARCHITECTURE.md)
+OM supports SONIC and Anchor 1. Robot adapters, controllers and input devices are separate modules to support those integrations. The algorithms and pretrained models remain the work of their original authors. [How the platform fits together →](docs/ARCHITECTURE.md)
 
-> SONIC 是首个支持板载部署的控制器，**下一步计划接入 SuperMimic**，并陆续支持更多控制器。平台将本体、控制器和输入设备拆分，为持续接入做好准备；算法和模型归属原作者。[看看模块如何配合 →](docs/ARCHITECTURE_zh.md)
+> OM 已支持 SONIC 和 Anchor 1。平台将本体、控制器和输入设备拆分，为持续接入做好准备；算法和模型归属原作者。[看看模块如何配合 →](docs/ARCHITECTURE_zh.md)
 
 <a id="get-started"></a>
 
 ## 🚀 Get started / 开始使用
 
-**Both JetPack 5 and JetPack 6 have passed real-robot validation on Unitree G1.** Both use the same `main` branch. Choose the installation path that matches your robot’s system.
+**Unitree G1 · 29 body joints · Jetson Orin NX 16 GB.** For Anchor 1 or dual-controller setup, start with the [v0.3.0 installation guide](onboardmimic/backends/anchor1/README.md). The table lists the earlier SONIC packages and their [validation scope](docs/VALIDATION.md).
 
-> **JetPack 5 和 JetPack 6 均已在 Unitree G1 真机上验证通过。** 两者共用 `main` 分支，按机器人当前系统选择安装入口。
+> **宇树 G1 · 29 个本体关节 · Jetson Orin NX 16 GB。** 安装 Anchor 1 或双控制器，请先看 [v0.3.0 安装指南](onboardmimic/backends/anchor1/README.md)。下表列出此前的 SONIC 安装包及其[验证范围](docs/VALIDATION.md)。
 
-Hardware / 硬件：**Unitree G1 · 29-DOF body / 29 自由度本体 · Jetson Orin NX 16 GB**。Hand control is not included / 不含手部控制。
-
-| Validated platform / 已验证平台 | System / 系统 | GPU runtime / GPU 运行环境 | Installation / 安装入口 |
+| SONIC v0.2.1 packages / 历史安装包 | System / 系统 | GPU runtime / GPU 运行环境 | Installation / 安装入口 |
 | --- | --- | --- | --- |
 | **JetPack 5** | Ubuntu 20.04 · L4T **35.3.1** | CUDA **11.4** · TensorRT 8.5.2 | [JP5 packages / 预编译安装](docs/PREBUILT.md) · [中文](docs/PREBUILT_zh.md) |
 | **JetPack 6** | Ubuntu 22.04 · L4T **36.4.7** | CUDA **12.6** | [JP6 packages / 预编译安装](docs/JETPACK6.md) · [中文](docs/JETPACK6.md#install--安装) |
 
-**Start with your coding agent:** give it this repository and ask it to check your hardware/software versions, follow the matching installation guide, configure communication, and open the console.
+### Choose a WBC / 选择控制器
 
-1. Follow the **JP5 or JP6 guide above**. The installer sets up OM and Lab together, installs dependencies and models, and runs inference checks. Use `--no-lab` for OM only.
-2. Configure console access and optional PICO tracking. Choose LAN access to use a laptop or phone.
-3. Open the console: **Connect services → Prepare posture → Start controller.** Installing or opening the page does not start SONIC.
+| Installer option / 安装选项 | Available controllers / 可用控制器 |
+| --- | --- |
+| `--wbc sonic` | SONIC (default / 默认) · v1.0, v1.1, Low Latency |
+| `--wbc anchor1` | Anchor 1 · Planner, Pose, SkyDive |
+| `--wbc both` | SONIC + Anchor 1 · Switch in the console / 控制台切换 |
 
-> **直接把仓库交给你的 coding agent。** 让它核对软硬件版本，按对应平台指南完成安装、通信配置和控制台启动。
->
-> 1. 按上表的 **JP5 或 JP6 指南**，由统一向导同时安装 OM 与 Lab、依赖及模型，并完成推理检查。仅需 OM 可加 `--no-lab`。
-> 2. 配置控制台访问及可选的 PICO 追踪；电脑、手机访问选择 LAN 模式。
-> 3. 打开控制台，手动执行 **连接服务 → 准备姿态 → 启动控制器**。安装或打开页面不会启动 SONIC。
+1. Follow the [platform instructions](onboardmimic/backends/anchor1/README.md). The wizard includes Lab by default. Use `--no-lab` for OM alone.
+2. Configure console access and optional PICO tracking. In the console, select the WBC, connect services, prepare posture and start the controller.
+3. To change WBCs, finish recording and replay, support the robot, stop control and wait for bridge E-stop confirmation. Select the new WBC and confirm.
 
-The [v0.2.1 packages](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.1) have separate JP5 and JP6 installation paths. JP6 runtime filenames include `-jp6`; its engines are generated on the target Jetson. See [validation scope](docs/VALIDATION.md) for platform details and the [source guide](docs/SOURCE_BUILD.md) for custom builds.
-
-> [v0.2.1 安装包](https://github.com/LambdaHumanoid/OnboardMimic/releases/tag/v0.2.1) 区分 JP5 与 JP6；JP6 文件名含 `-jp6`，引擎在目标 Jetson 上生成。平台详情见[验证范围](docs/VALIDATION.md)，定制构建见[源码指南](docs/SOURCE_BUILD_zh.md)。
+> 1. 按[平台说明](onboardmimic/backends/anchor1/README.md)安装。向导默认同时安装 Lab，仅需 OM 时加 `--no-lab`。
+> 2. 配置控制台访问和可选的 PICO 追踪。在控制台选择 WBC，依次连接服务、准备姿态、启动控制器。
+> 3. 更换 WBC 前先结束数采与回放，可靠支撑机器人，停止控制并等待保护桥确认急停。选择新 WBC 并确认切换。
 
 <a id="lab"></a>
 
@@ -110,9 +130,13 @@ The [v0.2.1 packages](https://github.com/LambdaHumanoid/OnboardMimic/releases/ta
 
 [![OnboardMimic architecture: Lab data workspace, onboard control, WBC and protection bridge / Lab 数据工作台、机载控制、WBC 与保护桥](docs/architecture/architecture.svg)](docs/architecture/architecture.svg)
 
-Lab brings task and episode management, video and robot-data recording, LeRobot v2.1 datasets and motion replay into the OnboardMimic console. It shares OnboardMimic’s repository and version while running as an independent data service. OnboardMimic handles replay timing, live robot feedback, control ownership and protection.
+Lab records video, robot feedback and motion tokens in LeRobot v2.1 datasets. An Anchor 1 episode can span Planner, Pose and SkyDive. For example, walk up to a shelf in Planner, then switch to Pose to reach for an object. Lab keeps the entire task in one episode.
 
-> Lab 在 OnboardMimic 控制台内提供任务与 episode 管理、视频和机器人数据采集、LeRobot v2.1 数据保存及动作回放。Lab 与 OnboardMimic 同仓库、统一版本，数据服务独立运行；OnboardMimic 负责机载回放时序、实时机器人反馈、控制权和保护。
+Physical replay uses the matching WBC, model and configuration. OM pairs recorded tokens with live robot feedback at 50 Hz. SONIC and Anchor 1 recordings stay in separate datasets.
+
+> Lab 以 LeRobot v2.1 格式保存视频、真机反馈和动作 token。Anchor 1 的一条 episode 可以跨越 Planner、Pose 和 SkyDive。例如，先用 Planner 走近货架，再切到 Pose 伸手取物，整段任务可以连续录制。
+>
+> 真机回放需匹配录制时的 WBC、模型和配置。OM 在机载端以 50 Hz 结合录制 token 和实时反馈执行。SONIC 与 Anchor 1 分开存储，分别回放。
 
 [Lab guide](lab/README_en.md) · [Recording & replay](lab/docs/pipeline_en.md) · [LeRobot v2.1](lab/docs/lerobot-storage_en.md)
 
@@ -126,9 +150,9 @@ Lab brings task and episode management, video and robot-data recording, LeRobot 
 
 *English UI, captured with a mock backend. Switch languages using **语言 / Language**. / 英文界面，使用模拟后端截图。通过 **语言 / Language** 切换中英文。*
 
-- **Planner:** WASD / arrow keys to walk, Q / E to turn. Hold to move, release to stop; adjust the target speed on the page.
-- **Mobile:** landscape dual joysticks—walk on the left, turn on the right. [Phone/LAN setup](docs/CONTROL_EXTENSIONS.md#lan-access).
-- **PICO Pose:** preview body tracking, then explicitly switch into full-body teleoperation. [Headset setup](docs/CONTROL_EXTENSIONS.md#pico-setup).
+- **Planner** · Walk with WASD or the arrow keys and turn with Q / E. Hold to move and release to stop. Adjust speed on the page.
+- **Mobile** · landscape dual joysticks—walk on the left, turn on the right. [Phone/LAN setup](docs/CONTROL_EXTENSIONS.md#lan-access).
+- **PICO Pose** · preview body tracking, then explicitly switch into full-body teleoperation. [Headset setup](docs/CONTROL_EXTENSIONS.md#pico-setup).
 
 > - **Planner：** WASD / 方向键行走，Q / E 转向；按住移动，松开停止，目标速度在页面调节。
 > - **手机：** 横屏双摇杆，左走右转。[手机与局域网配置](docs/CONTROL_EXTENSIONS_zh.md#lan-access)。
@@ -156,9 +180,9 @@ Remote walking requests expire when updates stop; the local controller keeps run
 
 ## 🙏 Acknowledgements / 致谢
 
-Built on [NVIDIA GEAR SONIC / GR00T-WholeBodyControl](https://github.com/NVlabs/GR00T-WholeBodyControl). The core controller and pretrained models belong to their original authors. Our work focuses on JP5 adaptation, onboard integration, deployment tools and control interfaces. This is a community project, not an official NVIDIA or Unitree release.
+OnboardMimic integrates [NVIDIA GEAR SONIC](https://github.com/NVlabs/GR00T-WholeBodyControl) and [Archon Robotics Anchor 1](https://github.com/ArchonRobotics/anchor). [Skydive-Humanoid](https://github.com/ShengqianChen/Skydive-Humanoid) inspired the SkyDive interaction design. Credit for each controller and its pretrained models belongs to the original authors.
 
-> 本项目基于 [NVIDIA GEAR SONIC / GR00T-WholeBodyControl](https://github.com/NVlabs/GR00T-WholeBodyControl)，核心控制器与预训练模型归属原作者。我们的工作集中在 JP5 适配、板载集成、部署工具和操控界面。这是社区项目，并非 NVIDIA 或宇树官方发行版。
+> OnboardMimic 集成了 [NVIDIA GEAR SONIC](https://github.com/NVlabs/GR00T-WholeBodyControl) 和 [源策未来 Anchor 1](https://github.com/ArchonRobotics/anchor)。SkyDive 的交互设计参考了 [Skydive-Humanoid](https://github.com/ShengqianChen/Skydive-Humanoid)。各控制器及预训练模型归属原作者。
 
 [Project scope and provenance](docs/PROJECT.md) · [Apache-2.0 source license](LICENSE) · [Citation](CITATION.cff). Model weights and dependencies retain their own terms.
 

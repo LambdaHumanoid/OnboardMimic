@@ -2,10 +2,7 @@
 
 English · [简体中文](ARCHITECTURE_zh.md)
 
-OnboardMimic integrates existing S0 motion controllers. The implemented hardware
-pair is **Unitree G1 + SONIC**. The extension mechanism is tested with an in-memory
-two-joint robot and an unrelated controller protocol; that fixture is not a
-supported physical robot or another deployable controller.
+OnboardMimic runs **SONIC and Anchor 1** on **Unitree G1**. Both share control ownership checks, robot feedback and the protection bridge. One WBC controls the body at a time. Stop control before switching in the console.
 
 ## Boundaries
 
@@ -16,6 +13,7 @@ supported physical robot or another deployable controller.
 | `inputs/pico/` | PICO SDK container, tracking reception, device configuration, read-only skeleton preview | Robot admission, SONIC pose encoding, control ownership |
 | `robots/unitree_g1/` | 29-joint feedback and thresholds, ROS/DDS, vendor-mode connection, native command bridge, single-writer admission | SONIC model conversion and Planner message format |
 | `backends/sonic/` | Controller launch/configuration, SONIC protocol, progress decoding, PICO-to-SONIC mapping, models, build/install/release profile | Console layout or another robot's hardware assumptions |
+| `backends/anchor1/` | MotionBricks Planner, PICO Pose, SkyDive and motion token replay | Direct motor publication |
 
 The native controller still contains its upstream G1 policy-specific code. It is
 not a generic controller for arbitrary bodies. Supporting a new body with SONIC
@@ -38,11 +36,7 @@ Installed API and console units include the same explicit `--robot` / `--backend
 selection. Installations use `onboardmimic*` services. The console rejects a runtime
 with a different pair; emergency stop remains available.
 
-The setup entrypoint dispatches to `backend.installer(robot)`. Today, the install
-recipe supports G1/SONIC on the documented Orin NX configurations: JP5 packages
-and the separate [JP6 runtime-package/source installation](JETPACK6.md). Installing an
-adapter is not permission to start it. Boot runs the idle API/UI; connection,
-posture preparation and policy start remain separate manual actions.
+The installer accepts `--wbc sonic`, `--wbc anchor1` or `--wbc both`. With both installed, the console switches WBCs while control is stopped. The API and console start idle. Connection, posture preparation and controller startup remain separate actions. See [setup and checks](../onboardmimic/backends/anchor1/README.md).
 
 ## Lab and execution ownership
 
@@ -67,19 +61,21 @@ the console's `selected: {robot_id, backend_id}`, and `switching`. Registered
 adapters describe capabilities, not model availability or hardware readiness.
 `GET /api/controller` remains the authority for the actual runtime pair and state.
 
-The current server reports `switching.supported: false` with
-`reason: service_configuration_required`. The dropdowns remain openable and show the deployed pair plus a disabled “Coming soon” option;
-change both service configurations while stopped to use another supported pair.
-There is no HTTP endpoint for changing the runtime pair and no automatic restart.
+The runtime advertises idle-only WBC switching through `backend_switch`.
+`select_backend` uses the existing authenticated controller endpoint and ticket.
+The runtime reserves the switch under the lifecycle lock, rejects new starts,
+checks stopped control and a fresh, acknowledged protection-bridge estop, and
+validates target assets outside the control lock. It then closes the old
+transport, tracking worker and replay resources before replacing its Python
+process. The replacement starts stopped with its own gains, history and modes.
+Only a ready replacement persists the selection in
+`~/.config/onboardmimic/backend-selection.json`; service restarts retain it.
+Estop remains available during preflight. Switching never prepares a posture
+or launches a WBC. Robot selection remains fixed to the installed body.
 
-`console/static/platform.js` reserves `setSelectionHandler(async pair => …)` on
-`window.onboardMimicPlatform` for a future lifecycle-managed switch implementation.
-The frontend requires **both** that handler and advertised server support, a
-matching runtime, and a stopped controller with no policy process before enabling
-a different selection. Browsing the dropdowns does not send a request. It filters incompatible pairs and reloads server configuration after
-application. A handler must validate ownership and stopped state again on the
-server, apply the pair atomically, and leave preparation/start to the operator.
-Binding a handler alone does not enable switching on the shipped server.
+The console shows all registered WBCs. SONIC version selection is a separate
+control. Lab capability metadata lists supported WBC versions; unsupported
+controllers replace the embedded Lab window with that support notice.
 
 ## Robot contract
 
@@ -198,3 +194,61 @@ python3 onboardmimic/robots/unitree_g1/native_bridge/differential_test.py \
 
 After software checks, follow the target installation, inference, boot and motion
 workflow in [validation scope](VALIDATION.md) for the released G1 profile.
+
+## Multi-WBC integration boundaries
+
+`WBCBackend` is the controller integration interface; `S0Backend` remains an alias
+for existing adapters. Construction reads metadata without connecting hardware or
+starting processes. OM owns control authority, process lifecycle, feedback safety,
+protection takeover and stop evidence. Capability declarations do not bypass these gates.
+
+- Replay: adapters declare `supports_reference_replay` and implement environment
+  validation, child replay configuration and the executor factory. OM still requires
+  a protection channel and checks stopped control and idle replay before version changes.
+- Recording: `recording_status(gateway, context)` reports readiness backed by actual
+  execution evidence. Recording is unsupported by default. The common runtime rechecks
+  control state, valid fresh feedback and snapshot consistency. SONIC's native consumption
+  receiver and protocol remain inside its adapter.
+- Versions: the public status field is `wbc_version`; the action is `select_wbc_version`,
+  with the existing `model` argument. `sonic_model` and `select_sonic_model` remain for
+  existing SONIC clients; the latter cannot select another WBC's version.
+- Tests: `tests/runtime/test_wbc_boundary.py` uses a software two-joint robot and alternate
+  WBC to check default rejection, version exclusion, feedback loss and common recording
+  gates without physical motion.
+
+Each WBC explicitly declares `modes` and `initial_mode`. Neither both Planner/Pose
+nor a Planner mode is required. Identical mode names do not imply identical command
+formats or execution semantics. `InputMode` specifies transition timeout, fallback,
+stationary entry requirements and stop behavior (hold, fallback or halt). Registration
+rejects invalid mode sets, missing fallback targets and cyclic fallback chains.
+
+SONIC owns posture input validation, Pose transition completion and Planner packet
+production. The common runtime owns fresh confirmation, transition exclusion and
+timeout handling. Without a fallback it uses the existing protected exit path.
+Initial policy startup also checks mode inputs, including Pose-only controllers.
+`select_input_mode` accepts backend-local mode IDs. Replay stop delegates to
+`replay_return`; SONIC retains its final-frame transition to Planner.
+
+Existing Planner/Pose console fields remain compatible. Generic status adds
+`input_modes`, `initial_mode` and `mode_command_allowed`. Dedicated controls and
+reference input protocols for additional modes are implemented with their WBC integration.
+Each adapter defines its reference input; SONIC's 64-dimensional motion token is not
+an assumption for other controllers.
+
+### Standing standby with a Pose-only model
+
+`StandingPoseBackend` provides a standing → Pose → standing integration template.
+The initial mode uses the legacy `planner` UI slot, with `role=standing` and a
+Standing label. It declares no Planner model capability and accepts no walking
+or turning commands. Startup does not require human tracking. Fresh standing
+execution feedback, upright posture, low joint speed and a validated joint-position
+tolerance must confirm standby before manual Pose entry after settling.
+Stopping tracking or losing input requests standing; input recovery never re-enters
+Pose automatically. Failed or timed-out standing takeover uses common protection exit.
+
+The concrete WBC implements `standing_reference`, `pose_input_ready` and its
+validated standing joint tolerance, and handles startup and mode transitions in
+its transport. Standing and Pose use the same protected output channel. The
+template writes no motor commands and assumes no universal upright joint pose.
+The flow is tested with a two-joint software adapter; physical standing execution
+is implemented with each new WBC integration.

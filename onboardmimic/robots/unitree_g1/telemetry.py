@@ -16,11 +16,14 @@ def feedback(latest, target, now):
                  and .9 < sum(v*v for v in quat) < 1.1)
         if not valid:
             return {'fresh': True, 'valid': False}
+        # Angle to vertical includes both roll and pitch and is independent of yaw.
+        vertical = 1 - 2*(quat[1]**2 + quat[2]**2)/sum(v*v for v in quat)
         return dict(fresh=True, valid=True, age_ms=round(age*1000), q=q, dq=dq,
                     faults=[i for i, m in enumerate(motors) if m.get('motorstate', 0)],
                     max_speed_rad_s=max(map(abs, dq)),
                     max_error_rad=max(abs(a-b) for a, b in zip(q, target)),
-                    upright=1-2*(quat[1]**2+quat[2]**2)/sum(v*v for v in quat) > math.cos(.35))
+                    upright=vertical > math.cos(.35),
+                    tilt_deg=math.degrees(math.acos(max(-1., min(1., vertical)))))
     except (KeyError, TypeError, ValueError, OverflowError):
         return {'fresh': False, 'valid': False}
 

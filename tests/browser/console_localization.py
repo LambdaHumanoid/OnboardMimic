@@ -7,22 +7,32 @@ html=re.sub(r'<script[^>]*>.*?</script>','',(root/'index.html').read_text())
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport=dict(width=1100,height=1000))
-    page.set_content(html)
+    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    def fixture(route):
+        if route.request.url=='http://fixture.test/real':
+            route.fulfill(body=html,content_type='text/html')
+        elif route.request.url=='http://fixture.test/skydive.js':
+            route.fulfill(path=root/'skydive.js',content_type='application/javascript')
+        else:
+            route.abort()
+    page.route('**/*',fixture)
+    page.goto('http://fixture.test/real')
     page.add_style_tag(content=(root/'style.css').read_text())
     page.evaluate('''()=>{
       window.onboardMimicPlatform={update:()=>{}};
       window.fetch=async(url,opts={})=>{
         if(opts.method==='POST')throw Error('No control requests allowed in this fixture');
         let body={};
-        if(url==='/api/controller')body={state:'active',robot:'G1',backend_label:'SONIC',capabilities:['planner','pose'],input_mode:'planner',telemetry:{fresh:true,valid:true},pose_adapter_ready:true,pose_input_ready:true,stationary:true,protection_executor:{configured:true,fresh:true,armed:true},joint_health:{fresh:true,joints:[]}};
+        if(url==='/api/controller')body={state:'active',backend:'sonic',mode:'onboard_real',robot:'G1',backend_label:'SONIC',capabilities:['planner','pose'],input_mode:'planner',telemetry:{fresh:true,valid:true},pose_adapter_ready:true,pose_input_ready:true,stationary:true,protection_executor:{configured:true,fresh:true,armed:true},joint_health:{fresh:true,joints:[]}};
         if(url==='/api/pico/skeleton')body={available:true,joints:Array.from({length:24},(_,i)=>[0,0,i/24]),delivery:'published',frame_index:123,consistency:{ready:false,reason:'等待姿态一致性检查 / Waiting for pose check'}};
         return {ok:true,json:async()=>body};
       };
     }''')
     page.add_script_tag(content=(root/'i18n.js').read_text())
+    page.add_script_tag(url='http://fixture.test/skydive.js')
     page.add_script_tag(content=(root/'app.js').read_text())
     page.add_script_tag(content=(root.parents[1]/'inputs/pico/static/pico-skeleton.js').read_text())
-    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    assert not errors, errors
     for language in ('en','zh-CN','en'):
         page.select_option('#language',language)
         expect(page.locator('#planner-tab')).to_have_text('Planner')

@@ -9,6 +9,7 @@ def validate_plan(plan):
     if plan.get('schema')!='onboardmimic.lab.reference-plan' or plan.get('schema_version')!=2 or plan.get('sample_profile')!='lerobot_body_v21':
         raise ValueError('Invalid compact replay schema')
     spec=validate_spec(plan['controller_spec'])
+    if spec.get('backend_id') not in ('sonic','anchor1'):raise ValueError('Unsupported replay backend')
     if fingerprint(spec)!=plan['contract_sha256']:raise ValueError('Plan contract mismatch')
     sha256(plan['source_sha256']);integer(plan['segment_index'],'segment')
     if plan.get('reference_evidence')!='consumed_at_capture':raise ValueError('Missing capture provenance')
@@ -38,8 +39,16 @@ def segment_options(root):
     return result
 
 
+def anchor_state(row):
+    # Only used for admission and analysis. The decoder gets live history.
+    w,x,y,z = row['observation.imu_quaternion']
+    return dict(body_q=row['observation.state'],body_dq=row['observation.velocity'],
+                gravity=[2*(w*y-x*z),-2*(w*x+y*z),2*(x*x+y*y)-1])
+
+
 def prepare_plan(root, segment_index=None):
     root=Path(root);meta=verify(root);spec=meta['source_manifest']['controller_spec']
+    if spec.get('backend_id') not in ('sonic','anchor1'):raise ValueError('Unsupported replay backend')
     choices=[s['segment_index'] for s in meta['segments']]
     if segment_index is None:
         if len(choices)!=1:raise ValueError('select one --segment from: '+str(choices))
@@ -50,7 +59,7 @@ def prepare_plan(root, segment_index=None):
     for row in selected:
         s=dict(index=row.get('source.consumption_sequence',row['source.robot_index']),inference_index=row['source.robot_index'],timestamp_monotonic_ns=row['source.robot_monotonic_ns'],
             timestamp_realtime_ns=row['source.robot_realtime_ns'],
-            state=dict(body_q=row['observation.body_joint_position'],body_dq=row['observation.body_joint_velocity'],
+            state=anchor_state(row) if spec['backend_id']=='anchor1' else dict(body_q=row['observation.body_joint_position'],body_dq=row['observation.body_joint_velocity'],
                        gravity=row['observation.projected_gravity']),
             reference=dict(token_state=row['action.motion_token']))
         frames.append(dict(offset_ns=s['timestamp_monotonic_ns']-first,sample=s))

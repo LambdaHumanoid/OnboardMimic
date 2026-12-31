@@ -13,7 +13,8 @@ from pathlib import Path
 
 
 class OperationVoice:
-    def __init__(self, path, clock=time.monotonic, settings_path=None):
+    def __init__(self, path, clock=time.monotonic, settings_path=None, history=None):
+        self.history = history
         self.path, self.clock = str(path), clock
         self.settings_path = Path(settings_path) if settings_path else None
         self.enabled = True
@@ -25,21 +26,25 @@ class OperationVoice:
                 logging.getLogger(__name__).warning('Unable to read operation voice preference')
         self.pending = queue.Queue(maxsize=8)
         self.lock = threading.Lock()
+        self.settings_lock = threading.Lock()
         self.seen = deque(maxlen=128)
         self.closed = threading.Event()
         self.thread = threading.Thread(target=self._run, daemon=True, name='operation-voice')
         self.thread.start()
 
     def settings(self, request=None):
-        with self.lock:
-            if request is not None:
-                if set(request) != {'enabled'} or type(request['enabled']) is not bool:
-                    raise ValueError('Invalid voice setting')
-                if self.settings_path:
-                    self.settings_path.parent.mkdir(parents=True, exist_ok=True)
-                    tmp = self.settings_path.with_suffix('.tmp')
-                    tmp.write_text(json.dumps(request))
-                    os.replace(tmp, self.settings_path)
+        if request is None:
+            return dict(enabled=self.enabled)
+        if set(request) != {'enabled'} or type(request['enabled']) is not bool:
+            raise ValueError('Invalid voice setting')
+        # A mode confirmation must never wait for preference file I/O.
+        with self.settings_lock:
+            if self.settings_path:
+                self.settings_path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = self.settings_path.with_suffix('.tmp')
+                tmp.write_text(json.dumps(request))
+                os.replace(tmp, self.settings_path)
+            with self.lock:
                 self.enabled = request['enabled']
                 if not self.enabled:
                     while True:
@@ -61,6 +66,8 @@ class OperationVoice:
             self.seen.append(event_id)
             try: self.pending.put_nowait((clip, at))
             except queue.Full: return False
+            if self.history is not None:
+                self.history.append(dict(clip=clip, stage='queued', at_ns=time.monotonic_ns()))
         return True
 
     def recording(self, request):
@@ -80,15 +87,22 @@ class OperationVoice:
             result = json.loads(sock.recv(8192))
             if not result.get('ok') or result.get('protocol') != 1:
                 raise RuntimeError('Operation voice unavailable')
+            return result.get('queued')
 
     def _run(self):
         while not self.closed.is_set():
             try: clip, at = self.pending.get(timeout=.1)
             except queue.Empty: continue
             if not self.enabled or self.clock()-at > 3: continue
-            try: self._send(clip)
+            start = time.monotonic_ns()
+            accepted = None
+            try: accepted = self._send(clip)
             except Exception as exc:
                 logging.getLogger('runtime_audit').warning('operation_voice_unavailable: %s', exc)
+            finally:
+                if self.history is not None:
+                    self.history.append(dict(clip=clip, stage='bridge', start_ns=start,
+                                             end_ns=time.monotonic_ns(), accepted=accepted))
 
     def close(self):
         self.closed.set()

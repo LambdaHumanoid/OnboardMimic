@@ -67,3 +67,7 @@
 #replay-view .replay-right-column{min-width:0;display:grid;gap:12px}
 #replay-view #replay-execution-details{margin:0;padding:12px;border:1px solid #304254;border-radius:12px;background:#142231;overflow-wrap:anywhere}
 #replay-execution-details p{margin:8px 0 0;line-height:1.6}
+body.lab-wbc-unsupported #collection-view,
+body.lab-wbc-unsupported #replay-view,
+body.lab-wbc-unsupported .lab-tabs { display: none; }
+#lab-unsupported { white-space: pre-line; line-height: 1.8; padding: 18px; border: 1px solid #667085; border-radius: 8px; }

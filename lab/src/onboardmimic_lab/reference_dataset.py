@@ -51,6 +51,11 @@ class RawEpisode:
 
         if type(received_ns) is not int or not 0 <= received_ns-sample['timestamp_monotonic_ns'] <= 250_000_000:
             raise ValueError('controller timestamp is stale or not local')
+        if self.spec.get('backend_id')=='anchor1':
+            age=time.monotonic_ns()-received_ns
+            if not 0 <= age <= 100_000_000:
+                raise ValueError('Anchor collector validation exceeded 100 ms')
+            sample=dict(sample,collector_validation_ns=age)
         self.append('controller.jsonl', dict(sample=sample, received_monotonic_ns=received_ns, segment_index=segment))
         self.append('runtime.jsonl',dict(event='controller_write_returned',index=sample['index'],
             received_monotonic_ns=received_ns,write_returned_monotonic_ns=time.monotonic_ns(),

@@ -2,8 +2,7 @@
 
 English · [简体中文](lerobot-storage.md)
 
-New SONIC recordings append to one LeRobot v2.1 dataset at the collection root.
-There is no legacy recording replay fallback.
+SONIC uses the collection root. Anchor 1 uses the `anchor1/` subdirectory. Each dataset has its own index and the same directory layout.
 
     data/chunk-000/episode_000000.parquet
     videos/chunk-000/observation.images.ego_view/episode_000000.mp4
@@ -12,13 +11,19 @@ There is no legacy recording replay fallback.
     meta/episodes.jsonl
     meta/episodes_stats.jsonl
 
-LeRobot episode_index is globally contiguous. task_index maps task descriptions;
+`episode_index` is contiguous within each dataset. task_index maps task descriptions;
 each task can have many episodes. Task-local display numbers and collector names
 remain in OM metadata. episodes.jsonl carries an om extension for capture IDs,
 model/config identity, alignment segments, hashes and stats. Official readers
 ignore this extension.
 
-## Content
+## Anchor 1 · `anchor1_feedback_v1`
+
+- `observation.state` stores 29 joint angles in G1 hardware order. `action` stores the 64-dimensional motion token consumed by the decoder.
+- `source.input_mode` values 0, 1 and 2 identify Planner, Pose and SkyDive. The value can change within one episode.
+- `observation.sparse` holds the sparse decoder reference and `observation.raw_proprio` holds body history. Physical replay builds history from live feedback. See the [replay page](replay-console_en.md).
+
+## SONIC
 
 - observation.state: float32 state32 (29 absolute body joints + gravity3).
 - action: float32 motion token64 actually consumed by SONIC.

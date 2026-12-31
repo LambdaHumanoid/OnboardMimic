@@ -17,10 +17,13 @@ class Lifecycle(Gateway):
     def __init__(self, baseline, launch, read_log, guard, physical=False, clock=time.monotonic, *, robot, backend, require_continuity=True):
         super().__init__(baseline, clock)
         self.robot, self.backend = robot, backend
-        self.lease = PlannerLease(min(.5, backend.max_speed), max_speed=backend.max_speed)
+        from .registry import lab_support
+        self.lab_supported_wbcs = lab_support(robot.id)
+        self.lease = PlannerLease(min(getattr(backend, 'default_speed', .5), backend.max_speed), max_speed=backend.max_speed)
         self.require_continuity = require_continuity
         self.launch, self.read_log, self.guard = launch, read_log, guard
         self.physical = physical
+        self.prepare_block_reason = backend.physical_prepare_block() if physical else ''
         self.latest = {}
         self.transport_driven = False
         self.feedback_timing = {}
@@ -28,6 +31,7 @@ class Lifecycle(Gateway):
         self._query_lock = threading.Lock()
         self._query_cache = None
         self.process = None
+        self.runtime_gc = None
         self.failure = ''
         self.stop_diagnostic = None
         self.stop_incident_writer = None
@@ -35,11 +39,12 @@ class Lifecycle(Gateway):
         self.still_since = None
         self.start_pending = False
         self.pose_reader = None
-        self.input_mode = 'planner'
+        self.input_mode = self.backend.initial_mode
         self.mode_pending = False
         self.mode_requested_at = 0.
         self.operation_voice = None
         self.mode_error = ''
+        self.mode_incident = None
         self.policy_feedback = None
         self.allow_wbc_exit_tests = False
         self.last_exit_test = None
@@ -56,7 +61,7 @@ class Lifecycle(Gateway):
             self.robot.ingest(topic, value, acquired_at)
             normalized = self.backend.decode_status(topic, value)
             if normalized is not None:
-                self.policy_feedback = (self.clock(), normalized)
+                self.policy_feedback = (received_at, normalized)
             if topic in self.robot.state_topics:
                 # Lock contention must not make an old received sample look new.
                 previous = self.latest.get(topic)
@@ -126,7 +131,7 @@ class Lifecycle(Gateway):
         self.epoch = secrets.token_hex(16)
         self.sequence.clear()
         self.lease.stop()
-        self.input_mode = 'planner'
+        self.input_mode = self.backend.initial_mode
         self.mode_pending = False
         self.last_packet = None
         self.start_pending = False
@@ -206,7 +211,7 @@ class Lifecycle(Gateway):
                     self.phase = 'prepared'
                 elif progress.preparing:
                     self.phase = 'preparing'
-            elif self.phase == 'starting_policy' and progress.active:
+            elif self.phase == 'starting_policy' and progress.active and self.backend.initial_mode_ready(self, now):
                 self.phase = 'active'
                 self.protection.activate()
                 self.start_pending = False
@@ -219,16 +224,11 @@ class Lifecycle(Gateway):
                 self.last_packet=None;self.still_since=None;return
             self.tick_mode(now)
             if self.phase != 'active': return
-            if self.input_mode == 'pose' or self.mode_pending:
+            if self.mode_pending:
                 self.last_packet = None
                 self.still_since = None
                 return
-            mode, movement, facing, speed = self.lease.sample(now)
-            still = (t['upright'] and t['max_speed_rad_s'] < .6 and
-                     not self.lease.move and not self.lease.turn)
-            self.still_since = (now if self.still_since is None else self.still_since) if still else None
-            self.last_packet = dict(mode=mode, movement_direction=movement,
-                                    facing_direction=facing, speed=speed)
+            self.backend.command_tick(self, t, now)
 
     def query_status(self):
         # Serialize redundant GET rendering, never while holding the control lock.
@@ -303,6 +303,10 @@ class Lifecycle(Gateway):
                 else: reason = 'recording_robot_unsafe'
                 failures.append(reason)
             if value['status_snapshot_age_ms'] > 250: failures.append('recording_status_snapshot_expired')
+            if 'skydive' in value and (failures or self.epoch != view.epoch or
+                    self.mode_pending != view.mode_pending or
+                    getattr(self, 'page_command', None) is not getattr(view, 'page_command', None)):
+                value['skydive'].update(ready=False, busy=True)
             lab = value['lab']
             # Record the final gate, not just the earlier native evidence check.
             # No I/O or process polling under the control lock.
@@ -335,18 +339,27 @@ class Lifecycle(Gateway):
             # A mode transition invalidates mode-dependent buttons, not decoder evidence.
             if self.epoch != view.epoch or self.input_mode != view.input_mode or self.mode_pending != view.mode_pending:
                 value['input_mode_switch_available'] = value['planner_control_allowed'] = False
+        value['mode_command_allowed'] = value['planner_control_allowed']
+        selection = getattr(self, 'backend_selection', None)
+        if selection:
+            value['backend_switch'] = selection.snapshot()
+            if selection.pending:
+                for key in ('prepare_available', 'pose_ready', 'planner_control_allowed', 'input_mode_switch_available'):
+                    value[key] = False
         return value
 
     def _render_status(self):
         t = self.telemetry()
         alive = self.alive()
-        pose = self.pose_reader.snapshot() if self.pose_reader else {}
+        backend_tracking = self.backend.tracking_status(self)
+        pose = backend_tracking if backend_tracking is not None else (self.pose_reader.snapshot() if self.pose_reader else {})
         model_status = self.backend.model_status() if hasattr(self.backend, 'model_status') else None
         if model_status is not None:
             replay = getattr(self, 'reference_replay', None)
             model_status['switch_available'] = self.phase == 'stopped' and not alive and not (replay and replay.busy)
         value = dict(state=self.phase, mode='onboard_real' if self.physical else 'onboard_isolated',
-                    sonic_model=model_status,
+                    wbc_version=model_status,
+                    sonic_model=model_status if self.backend.id == 'sonic' else None,
                     robot=self.robot.label, robot_id=self.robot.id, backend=self.backend.id,
                     backend_label=self.backend.label, capabilities=sorted(self.backend.capabilities),
                     motion_enabled=self.physical, pids=[self.process.pid] if alive else [],
@@ -363,12 +376,20 @@ class Lifecycle(Gateway):
                     input_mode=self.input_mode, mode_switch_pending=self.mode_pending,
                     mode_switch_error=self.mode_error,
                     pose_entry_transition=self.input_mode=='pose' and self.mode_pending,
-                    pose_adapter_ready=self.pose_reader is not None,
+                    pose_adapter_ready=self.pose_reader is not None or backend_tracking is not None,
                     pose_skeleton=self.pose_reader.skeleton(published=self.phase == 'active' and self.input_mode == 'pose') if self.pose_reader else None,
-                    pose_input_ready=bool(self.pose_reader and pose.get('ready', False)),
-                    pose_input_detail=pose.get('reason','') if self.pose_reader else 'Pose 适配器未加载',
+                    pose_input_ready=bool(pose.get('ready', False)),
+                    pose_input_detail=pose.get('reason','') if self.pose_reader or backend_tracking is not None else 'Pose 适配器未加载',
                     input_mode_switch_available=self.phase == 'active' and not self.mode_pending,
-                    planner_control_allowed=self.input_mode == 'planner' and not self.mode_pending,
+                    planner_control_allowed=self.phase == 'active' and alive and self.backend.command_allowed(self) and not self.mode_pending,
+                    input_modes=[dict(id=m.id, label=m.label, role=m.role) for m in self.backend.modes],
+                    initial_mode=self.backend.initial_mode,
+                    input_calibration_stage=pose.get('calibration_stage'),
+                    input_calibration_supported=self.backend.supports_input_calibration,
+                    input_calibration_available=bool(self.backend.supports_input_calibration
+                        and self.phase in ('stopped', 'prepared', 'active')
+                        and self.input_mode == self.backend.initial_mode
+                        and self.input_mode != 'pose' and not self.mode_pending),
                     telemetry={k: v for k, v in t.items() if k not in ('q', 'dq')},
                     epoch=self.epoch, ticket=self._status_ticket, ticket_ttl_ms=250,
                     protection=self._status_protection,
@@ -376,7 +397,15 @@ class Lifecycle(Gateway):
                     last_exit_test=self.last_exit_test,
                     lease_remaining_ms=max(0, round((self.lease.deadline-self.clock())*1000)))
 
+        if self.phase == 'active' and self.input_mode == 'planner' and self.policy_feedback:
+            at, feedback = self.policy_feedback
+            if 0 <= self.clock()-at < .1 and feedback.get('mode') == 'planner':
+                value['planner_phase'] = feedback.get('planner_phase')
         # Compatibility aliases for older HTTP clients.
+        if 'mode_shortcut' in pose:
+            value['mode_shortcut'] = pose['mode_shortcut']
+        if hasattr(self.backend, 'page_status'):
+            value['skydive'] = self.backend.page_status(self)
         value['pico_pose_ready'] = value['pose_input_ready']
         value['protection_executor'] = self.protection_executor.snapshot() if self.protection_executor else {'configured': False}
         if self.protection_executor:
@@ -392,18 +421,25 @@ class Lifecycle(Gateway):
         if not self._status_feedback_ready:
             for key in ('prepare_available','planner_control_allowed','input_mode_switch_available'):
                 value[key] = False
-        value['planner_control_allowed'] &= 'planner' in self.backend.capabilities
-        value['input_mode_switch_available'] &= 'pose' in self.backend.capabilities
-        native = getattr(self, 'native_consumption', None)
-        value['lab'] = native.status(dict(
+        if self.physical and self.phase in ('stopped', 'error'):
+            block = self.prepare_block_reason or self.backend.prepare_time_block()
+            if block:
+                value.update(prepare_available=False, prepare_block_reason=block)
+        value['input_mode_switch_available'] &= len(self.backend.modes) > 1
+        value['mode_command_allowed'] = value['planner_control_allowed']
+        value['lab'] = self.backend.recording_status(self, dict(
             active=self.phase == 'active' and alive,
             pid=self.process.pid if alive else None,
             input_mode=self.input_mode, mode_switch_pending=self.mode_pending,
             feedback_ready=self._status_feedback_ready, pose_input_ready=value['pose_input_ready'],
-            physical=self.physical, protection=value['protection_executor'])) if native else dict(
-                record_ready=False, contract_sha256=None, session_id=None,
-                reason='native_telemetry_not_enabled')
-        if self.phase != 'active' or not self._status_feedback_ready:
+            physical=self.physical, protection=value['protection_executor']))
+        value['lab'].update(recording_supported=self.backend.supports_recording,
+                            replay_supported=self.backend.supports_reference_replay,
+                            backend_label=self.backend.label,
+                            supported_wbcs=self.lab_supported_wbcs)
+        if self.phase != 'active' or not alive or not self._status_feedback_ready:
+            value['lab']['record_ready'] = False
+            value['lab']['reason'] = value['lab'].get('reason') or 'runtime_not_ready'
             value['lab']['native_consumption_fresh'] = False
         if self._status_execution is not None:
             value['execution'] = self._status_execution
@@ -419,7 +455,7 @@ class Lifecycle(Gateway):
 
     def execution_request(self, route, x):
         replay=getattr(self,'reference_replay',None)
-        if not replay:raise ValueError('SONIC reference replay is not enabled')
+        if not replay:raise ValueError('WBC reference replay is not enabled')
         if route=='/api/execution/v2/plans':return replay.load(x['plan'])
         with self.lock:
             self.validate(x)
@@ -429,16 +465,18 @@ class Lifecycle(Gateway):
             action=route[len(base):]
             if action=='start':return replay.start(x['client'])
             if x.get('client')!=replay.owner or x.get('run_id')!=replay.run:raise ValueError('Replay owner/run mismatch')
-            if action=='stop':return replay.return_to_planner()
+            if action=='stop':return self.backend.replay_return(replay)
             raise ValueError('Unknown replay action')
 
     def execution_load_bytes(self, payload):
+        if getattr(self, 'backend_selection', None) and self.backend_selection.pending:
+            raise ValueError('WBC switch in progress')
         replay=getattr(self,'reference_replay',None)
-        if not replay:raise ValueError('SONIC reference replay is not enabled')
+        if not replay:raise ValueError('WBC reference replay is not enabled')
         return replay.load_bytes(payload)
 
     def stationary(self, t):
-        return bool(self.input_mode == 'planner' and not self.mode_pending and self.phase == 'active' and self.feedback_safe(t) and t.get('upright') and
+        return bool(self.input_mode == self.backend.initial_mode and not self.mode_pending and self.phase == 'active' and self.feedback_safe(t) and t.get('upright') and
                     t['max_speed_rad_s'] < .6 and
                     not self.lease.move and not self.lease.turn and self.still_since is not None and
                     self.clock()-self.still_since >= .5)
@@ -453,22 +491,57 @@ class Lifecycle(Gateway):
         except (ValueError,RuntimeError) as exc:
             if discrete:logging.getLogger('control_audit').info(json.dumps(dict(info,result='rejected',reason=str(exc)),ensure_ascii=False))
             raise
+        if info['action'] == 'page_action' and result.get('skydive'):
+            page = result['skydive']
+            info.update(operation=page['action'], profile=page['profile'],
+                        action_count=page['action_count'], offsets=page['offsets'])
         if discrete:logging.getLogger('control_audit').info(json.dumps(dict(info,result='accepted',state=result.get('state')),ensure_ascii=False))
         return result
 
     def _request(self, route, x):
-        if route.startswith('/api/execution/v2/plans'):return self.execution_request(route,x)
+        if route.startswith('/api/execution/v2/plans'):
+            with self.lock:
+                if getattr(self, 'backend_selection', None) and self.backend_selection.pending:
+                    raise ValueError('WBC switch in progress')
+                return self.execution_request(route,x)
         with self.lock:
             if route not in ('/api/controller', '/api/control'):
                 raise ValueError('未知接口')
             if route == '/api/controller' and x.get('action') == 'estop':
+                if getattr(self, 'backend_selection', None): self.backend_selection.cancel()
                 self.halt(estop=True)
                 return self.status()
-            if route == '/api/controller' and x.get('action') == 'select_sonic_model':
+            selection = getattr(self, 'backend_selection', None)
+            if selection and selection.pending:
+                raise ValueError('WBC 切换中 / WBC switch in progress')
+            if route == '/api/controller' and x.get('action') == 'select_backend':
                 self.validate(x)
+                if not selection: raise ValueError('WBC switching is unavailable')
+                selection.request(x.get('backend_id'), x.get('robot_id'))
+                return self.status()
+            if route == '/api/controller' and x.get('action') == 'mode_shortcut':
+                self.validate(x)
+                configure = getattr(self.backend, 'configure_shortcut', None)
+                if not configure or not self.pose_reader or type(x.get('enabled')) is not bool:
+                    raise ValueError('Invalid controller shortcut selection')
+                configure(x['enabled'])
+                self._query_cache = None
+                return self.status()
+            if route == '/api/controller' and x.get('action') == 'calibrate_input':
+                self.validate(x)
+                if self.mode_pending or self.input_mode == 'pose' or self.input_mode != self.backend.initial_mode:
+                    raise ValueError('请先返回站立，再校准人体追踪 / Return to standing before calibrating body tracking')
+                if self.phase not in ('stopped', 'prepared', 'active'):
+                    raise ValueError('请等待控制器就绪后再校准 / Wait until the controller is ready before calibrating')
+                self.backend.calibrate_input(self)
+                return self.status()
+            if route == '/api/controller' and x.get('action') in ('select_wbc_version', 'select_sonic_model'):
+                self.validate(x)
+                if x.get('action') == 'select_sonic_model' and self.backend.id != 'sonic':
+                    raise ValueError('SONIC version selection requires the SONIC backend')
                 replay = getattr(self, 'reference_replay', None)
                 if self.phase != 'stopped' or self.alive() or (replay and replay.busy):
-                    raise ValueError('请先停止控制器再切换 SONIC 模型')
+                    raise ValueError('请先停止控制器再切换 WBC 版本')
                 if not hasattr(self.backend, 'select_model'):
                     raise ValueError('Backend does not support model selection')
                 self.backend.select_model(x.get('model'))
@@ -479,7 +552,7 @@ class Lifecycle(Gateway):
             replay=getattr(self,'reference_replay',None)
             if replay and replay.busy:
                 self.validate(x)
-                if route=='/api/control' and x.get('stop') is True:return replay.return_to_planner()
+                if route=='/api/control' and x.get('stop') is True:return self.backend.replay_return(replay)
                 raise ValueError('Replay owns control; stop replay before teleoperation or mode changes')
             if not self.feedback_ready() and not (route == '/api/control' and x.get('stop') is True):
                 self.validate(x)
@@ -514,9 +587,19 @@ class Lifecycle(Gateway):
                         session=self.protection.session,requested_at=now,
                         effect='experimental_roll_takeover' if self.protection_executor else 'real_wbc_exit_no_landing_takeover')
                     self.process.send_signal(sig)
-                elif action in ('select_pose', 'select_planner'):
-                    self.select_mode('pose' if action == 'select_pose' else 'planner', x)
+                elif action == 'page_action':
+                    submit = getattr(self.backend, 'submit_page_action', None)
+                    if not submit:
+                        raise ValueError('SkyDive unavailable')
+                    self.validate_fresh(x)
+                    submit(self, x.get('operation'), x.get('revision'))
+                elif action in ('select_pose', 'select_planner', 'select_input_mode'):
+                    mode = x.get('input_mode') if action == 'select_input_mode' else ('pose' if action == 'select_pose' else 'planner')
+                    self.select_mode(mode, x)
                 elif action == 'prepare_pose':
+                    block = self.prepare_block_reason or self.backend.prepare_time_block()
+                    if block:
+                        raise ValueError(block)
                     if self.protection_executor and x.get('confirm_experimental_protection') is not True:
                         raise ValueError('准备姿态将开始持续监测并在首条 WBC 输出时自动布防；请刷新控制台并确认')
                     if self.phase not in ('stopped', 'error') or self.alive():
@@ -524,6 +607,9 @@ class Lifecycle(Gateway):
                     if not self.feedback_safe(self.telemetry()):
                         raise ValueError('桥接反馈未就绪；未启动控制器')
                     # This guard must inspect live conflicts, not a cached preflight report.
+                    if self.runtime_gc:
+                        self.runtime_gc.begin()
+                        self.refresh_feedback()
                     guard_started = time.monotonic_ns()
                     try:
                         self.guard()
@@ -569,6 +655,9 @@ class Lifecycle(Gateway):
                         raise ValueError('启动将布防实验性落地保护；请刷新控制台并确认')
                     if self.phase != 'prepared' or not self.feedback_safe(self.telemetry()) or not self.alive():
                         raise ValueError('请先完成回正且保持有效反馈')
+                    self.backend.prepare_mode(self, self.input_mode)
+                    if not self.feedback_safe(self.telemetry()) or not self.feedback_ready():
+                        raise ValueError('检查期间反馈过期')
                     self.phase = 'starting_policy'
                     self.phase_deadline = now+self.backend.handoff_timeout
                     self.start_pending = True
@@ -578,57 +667,69 @@ class Lifecycle(Gateway):
                 self.control_request(x, now)
             return self.status()
 
-    def begin_mode(self,mode,reason=''):
-        if self.pose_reader and mode!='pose': self.pose_reader.release_reference()
+    def begin_mode(self, mode, reason=''):
+        self.backend.mode_spec(mode)
+        self.backend.mode_entered(self, mode)
         self.lease.stop();self.last_packet=None
         self.epoch=secrets.token_hex(16);self.sequence.clear()
         self.input_mode=mode;self.mode_pending=True;self.mode_requested_at=self.clock()
         self.mode_error=reason;self.still_since=None
 
-    def select_mode(self,mode,x):
-        if mode not in self.backend.capabilities:
-            raise ValueError('控制器不支持此模式：'+mode)
+    def select_mode(self, mode, x):
+        self._switch_mode(mode, lambda: self.validate_fresh(x))
+
+    def select_local_mode(self, mode, deadline):
+        """Called under the lifecycle lock from the onboard input tick only."""
+        def check_sample():
+            if not 0 <= deadline-self.clock() <= .2:
+                raise ValueError('手柄输入已过期')
+        self._switch_mode(mode, check_sample)
+
+    def _switch_mode(self, mode, check_fresh):
+        try:
+            spec = self.backend.mode_spec(mode)
+        except ValueError:
+            raise ValueError('控制器不支持此模式：'+str(mode))
         if self.phase!='active' or not self.alive() or not self.feedback_safe(self.telemetry()):
             raise ValueError('请先启动控制器并保持反馈有效')
         if self.mode_pending:raise ValueError('模式正在切换，请等待控制器确认')
         if mode==self.input_mode:return
-        if mode=='pose':
-            if not self.stationary(self.telemetry()):raise ValueError('请先停止行走并等待站稳')
-            if not self.pose_reader or not self.pose_reader.snapshot()['ready']:raise ValueError('人体追踪姿态尚未就绪')
-            if not self.policy_feedback or self.clock()-self.policy_feedback[0]>.5:
-                raise ValueError('控制器 模式反馈未就绪')
-            if not self.pose_reader.snapshot()['ready']:raise ValueError('检查期间人体追踪数据已过期')
-            pose_check=self.pose_reader.snapshot()
-            if not pose_check.get('pose_admission_ready',False):
-                raise ValueError(pose_check.get('consistency',{}).get('reason','人体姿态一致性检查未通过'))
-        if mode=='pose': self.pose_reader.freeze_reference()
+        if spec.requires_stationary and not self.stationary(self.telemetry()):
+            raise ValueError('请先停止行走并等待站稳')
+        self.backend.prepare_mode(self, mode)
+        check_fresh()
+        if not self.feedback_safe(self.telemetry()) or not self.feedback_ready():
+            raise ValueError('检查期间反馈过期')
         self.begin_mode(mode)
 
-    def tick_mode(self,now):
-        if self.input_mode=='pose':
-            ready=bool(self.pose_reader and self.pose_reader.snapshot()['ready'])
-            if not ready:
-                self.begin_mode('planner','人体追踪断流，已请求返回 Planner；需手动重新进入 Pose')
-        if self.input_mode=='pose' and not self.mode_pending:
-            if (not self.policy_feedback or now-self.policy_feedback[0]>.5 or
-                self.policy_feedback[1].get('mode')!='pose' or self.policy_feedback[1].get('playing') is not True):
-                self.begin_mode('planner','控制器 Pose 状态失效，返回 Planner')
-        if not self.mode_pending:return
+    def fallback_mode(self, reason):
+        target = self.backend.mode_spec(self.input_mode).fallback
+        if target is None:
+            self.halt(reason)
+        else:
+            # Automatic fallback is a backend-declared safe transition. It does
+            # not reuse operator entry checks or grant a new control owner.
+            self.begin_mode(target, reason)
+
+    def tick_mode(self, now):
+        reason = self.backend.mode_failure(self, now)
+        if reason:
+            self.fallback_mode(reason)
+        if self.phase != 'active' or not self.mode_pending:return
         if self.policy_feedback:
-            at,value=self.policy_feedback
-            expected=value.get('mode')==self.input_mode
-            completed=self.input_mode!='pose' or value.get('pose_entry_progress') == 1.0
-            if at>self.mode_requested_at+.1 and now-at<.25 and expected and value.get('playing') is True and completed:
-                if self.input_mode=='pose': self.pose_reader.release_reference()
+            at, value = self.policy_feedback
+            if (at > self.mode_requested_at+.1 and now-at < .25 and
+                    value.get('mode') == self.input_mode and value.get('playing') is True and
+                    self.backend.mode_complete(self, value)):
+                self.backend.mode_confirmed(self)
                 self.mode_pending=False
-                if self.operation_voice:
+                if self.operation_voice and self.input_mode in ('planner', 'pose'):
                     try: self.operation_voice.notify(self.input_mode, self.epoch+':'+self.input_mode)
                     except Exception:
                         logging.getLogger('runtime_audit').exception('operation_voice_unavailable')
                 return
-        if now-self.mode_requested_at>(5 if self.input_mode=='pose' else 2):
-            if self.input_mode=='pose':self.begin_mode('planner','Pose 接管未确认，返回 Planner')
-            else:self.halt('Planner 回退超时，控制器未确认模式')
+        if now-self.mode_requested_at > self.backend.mode_spec(self.input_mode).timeout_s:
+            self.fallback_mode('模式切换超时，控制器未确认模式：'+self.input_mode)
 
     def validate_fresh(self, x):
         # validate() already consumed the sequence; only recheck its signed timestamp.
@@ -638,13 +739,16 @@ class Lifecycle(Gateway):
     def control_request(self, x, now):
         if x.get('stop') is True:
             self.lease.accept(x, now)
-            if self.phase == 'active' and self.input_mode == 'pose':
-                self.begin_mode('planner', '已请求停止 Pose，返回 Planner 待命')
+            self.backend.stop_input(self)
+            if self.phase == 'active':
+                action = self.backend.mode_spec(self.input_mode).stop_action
+                if action == 'fallback': self.fallback_mode('已请求停止当前输入模式')
+                elif action == 'halt': self.halt('已请求停止当前输入模式')
             return
-        if 'planner' not in self.backend.capabilities:
-            raise ValueError('控制器不支持 Planner')
-        if self.input_mode != 'planner' or self.mode_pending:
-            raise ValueError('Pose 接管或切换中，Planner 指令已拒绝')
+        if not self.backend.command_allowed(self) or self.mode_pending:
+            raise ValueError('当前模式不接受此控制指令')
         if self.phase != 'active' or not self.alive() or not self.feedback_safe(self.telemetry()):
             raise ValueError('请先准备姿态并启动 控制器，且保持有效反馈')
-        self.lease.accept(x, now)
+        if self.lease.owner and now < self.lease.deadline and self.lease.owner != x['client']:
+            raise ValueError('另一控制台正在操控')
+        self.backend.accept_command(self, x, now)

@@ -1,7 +1,7 @@
 // Exercise production collection rendering with synthetic status, no robot access.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const nodes=new Map(),listeners={};
-const node=id=>{if(!nodes.has(id))nodes.set(id,{dataset:{},textContent:'',setAttribute(){},replaceChildren(){},append(){},appendChild(){}});return nodes.get(id)};
+const node=id=>{if(!nodes.has(id))nodes.set(id,{dataset:{},addEventListener(){},textContent:'',setAttribute(){},replaceChildren(){},append(){},appendChild(){}});return nodes.get(id)};
 let language='zh',timer,posts=0;
 const status={enabled:true,state:'recording',tasks:[],pending:[],counts:{},camera:{ready:true},discontinuities:{count:1,failed:0,recent:[{state:'saving',previous_index:46864,index:46866,detected_realtime_ns:1e18}]}};
 const ctx={console,Date,AbortSignal,CustomEvent:class{},setTimeout:f=>{timer=f;},

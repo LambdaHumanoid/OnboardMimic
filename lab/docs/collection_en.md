@@ -4,13 +4,15 @@ English · [简体中文](collection.md)
 
 ## Controller and bare-hand modes
 
-Select **Controller mode / Bare-hand mode** in OM's **Pose** panel. X switches Pose / Planner without creating a task or recording. Bare-hand mode disables controller shortcuts; full-body tracking is unchanged.
+Anchor 1 enables both shortcuts by default. OM handles left X independently of recording. Right A starts or stops recording the current Lab task.
+
+For SONIC, select **Controller mode / Bare-hand mode** in OM's **Pose** panel. X switches Pose / Planner without creating a task or recording. Bare-hand mode disables controller shortcuts; full-body tracking is unchanged.
 
 In controller mode, A uses the task and collector currently selected or entered in Lab. Changes synchronize to the background service automatically; no separate binding is required. A new task is created when recording first starts. X does not depend on a task, camera or recording readiness.
 
-- Right **A** starts recording; press again to finish. The Collector validates, saves and queues processing automatically. Existing LeRobot v2.1 state32/action64 and video storage remain, without a fixed recording-duration cap.
-- Left **X** requests Pose / Planner through OM's authenticated API, preserving ownership, standing, fresh-tracking and protection checks. Start SONIC in OM first; X does not prepare or start a controller.
-- Body motion uses the existing tracker path. Triggers do not control hands or add hand recording fields.
+- Right **A** starts recording; press again to finish. The Collector validates, saves and queues processing automatically. Lab saves [LeRobot v2.1 data and video](lerobot-storage_en.md) for the selected WBC.
+- Left **X** requests Pose / Planner through OM's authenticated API, preserving ownership, standing, fresh-tracking and protection checks. Start the selected WBC in OM first. X does not prepare or start a controller.
+- Body motion uses the existing tracker path. Lab records body motion. Configure end effectors separately.
 - Release A/X after enabling, reconnecting or a timestamp regression before pressing. Held buttons and repeated packets do not repeat actions; each controller has independent freshness checks.
 - The independent Collector handles buttons even when the web page is closed. Its switch defaults off after a Collector restart; recordings do not resume automatically. Failed recordings and evidence remain available for review through the existing save/discard controls.
 

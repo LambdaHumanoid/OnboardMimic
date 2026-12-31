@@ -2,6 +2,8 @@
 
 > JP6 同时提供运行包与源码安装器，见 [JetPack 6](JETPACK6.md)。下文构建步骤适用于 JP5。
 
+本页介绍 SONIC。使用 Anchor 1 或同时安装两个控制器，请参阅 [Anchor 1 安装与控制](../onboardmimic/backends/anchor1/README.md)、[数采与回放](../lab/README.md#anchor-1)和 [SkyDive](SKYDIVE.md)。
+
 [English](SOURCE_BUILD.md) · 简体中文
 
 > 对于支持的 G1 / JP5 配置，优先使用 [v0.2.1 预编译包](PREBUILT_zh.md)。本指南用于修改或重新构建控制器和引擎。

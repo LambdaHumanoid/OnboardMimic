@@ -1,0 +1,20 @@
+Anchor 1 integration for OM
+
+Upstream: https://github.com/ArchonRobotics/anchor
+Pinned source revision: 329544575d65952e9825adc61dbc24b330531ed2
+Model: anchor_1_release_v0 (anchor_feedback_v1)
+
+The optional MotionBricks G1 ONNX model is copyright NVIDIA Corporation
+and affiliates and covered by the NVIDIA Open Model Agreement. Its NOTICE.txt
+and NVIDIA-Open-Model-Agreement.txt are installed beside the model. The CPU
+adapter compiles the pinned upstream planner locally without its GPU backend.
+
+parameters.json is generated from upstream policy_parameters.hpp by compiling
+and printing its native arrays. That file credits NVIDIA GEAR-SONIC and Archon
+Robotics modifications under Apache-2.0. The model assets and upstream software
+remain in their independently installed checkout with their LICENSE, LICENSES
+and NOTICE files. OM does not redistribute the upstream checkout or weights.
+
+The independently implemented transition FK follows the pinned XML geometry;
+its outputs are checked against the upstream native FK. Sparse PICO mapping and
+native policy inference are executed from the verified upstream installation.

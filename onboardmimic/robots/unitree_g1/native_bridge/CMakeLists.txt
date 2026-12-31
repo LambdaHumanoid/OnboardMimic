@@ -50,6 +50,7 @@ add_test(NAME native_consumption_evidence COMMAND native_consumption_test)
 
 find_package(Threads REQUIRED)
 target_link_libraries(native_consumption_test zmq Threads::Threads)
+target_link_libraries(protection_control_test Threads::Threads)
 
 add_executable(reference_replay_test reference_replay_test.cpp)
 target_compile_options(reference_replay_test PRIVATE -UNDEBUG)

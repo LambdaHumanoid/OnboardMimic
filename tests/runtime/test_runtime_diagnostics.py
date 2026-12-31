@@ -7,6 +7,33 @@ from onboardmimic.core.runtime_diagnostics import RuntimeDiagnostics
 
 
 class RuntimeDiagnosticsTests(unittest.TestCase):
+    def test_lock_records_outer_owner_and_preserves_nonblocking_acquire(self):
+        import threading
+        import time
+        from onboardmimic.core.runtime_diagnostics import TimedControlLock
+        history = []
+        lock = TimedControlLock(threading.RLock(), history)
+        ready = threading.Event()
+        def owner():
+            with lock:
+                with lock:
+                    ready.set()
+                    time.sleep(.025)
+        worker = threading.Thread(target=owner)
+        worker.start()
+        self.assertTrue(ready.wait(1))
+        self.assertFalse(lock.acquire(False))
+        with lock:
+            pass
+        worker.join()
+        rows = {row['caller']:row for row in history}
+        self.assertEqual(rows['owner']['thread_id'], worker.native_id)
+        self.assertGreater(rows['owner']['held_ns'], 2_000_000)
+        waiter = rows[self._testMethodName]
+        self.assertEqual(waiter['owner_at_request'], worker.native_id)
+        self.assertGreater(waiter['wait_ns'], 2_000_000)
+        self.assertIsNone(lock.owner)
+
     def test_gc_policy_unchanged_callback_removable_and_snapshot_bounded(self):
         enabled=gc.isenabled();before=list(gc.callbacks)
         d=RuntimeDiagnostics()

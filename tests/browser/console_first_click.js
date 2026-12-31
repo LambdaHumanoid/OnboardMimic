@@ -15,6 +15,8 @@ const ctx={console,Date,Math,crypto:{randomUUID:()=> 'test'},AbortSignal,setInte
   }
   return {ok:true,json:async()=>status};
  }};
+ctx.location={pathname:"/real"};ctx.document.documentElement={lang:"zh-CN"};
+ctx.window.skyPanel={update(){}};node("planner-panel").querySelectorAll=()=>[];
 vm.runInNewContext(fs.readFileSync('onboardmimic/console/static/app.js','utf8'),ctx);
 (async()=>{
  await new Promise(setImmediate);

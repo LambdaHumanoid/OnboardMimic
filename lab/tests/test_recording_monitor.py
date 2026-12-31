@@ -52,7 +52,8 @@ class RecordingMonitorTest(unittest.TestCase):
         def status():
             calls.append(1)
             if len(calls)==2:
-                in_query.set();time.sleep(.32);in_query.clear();queried.set()
+                with owner.lock:
+                    in_query.set();time.sleep(.32);in_query.clear();queried.set()
             return good
         class Raw:
             def __init__(self):

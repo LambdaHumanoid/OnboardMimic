@@ -58,6 +58,9 @@ def fields(spec):
 
 def validate_spec(value):
     if type(value.get("schema_version")) is int and value["schema_version"] == 2:
+        if value.get('backend_id') == 'anchor1':
+            from .adapters.anchor_native import validate_spec as anchor
+            return anchor(value)
         from .adapters.sonic_native import validate_spec as native
         return native(value)
     s = deepcopy(value)
@@ -133,6 +136,9 @@ def validate_sample(sample, spec):
         if spec.get('control_output') is None: raise ValueError('undeclared control output')
         validate_values(sample['control_output'], spec['control_output'])
     if spec['schema_version'] == 2:
+        if spec['backend_id']=='anchor1':
+            from .adapters.anchor_native import validate_sample as anchor
+            return anchor(sample,spec)
         from .adapters.sonic_native import validate_history_and_commit
         return validate_history_and_commit(sample, spec)
     stamps = sample['state_history_ns']

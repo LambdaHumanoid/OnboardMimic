@@ -53,6 +53,10 @@ class Monitor:
         if not .02<=self.max_age<=1:raise ValueError('invalid freshness threshold')
         self.streams={name:Stream() for name in ('head','body','motion','left_controller','right_controller')}
     def ingest(self,sample,now):
+        # Only SDKs exposing independent hand clocks can publish hand poses.
+        for name in ('left_hand','right_hand'):
+            if name in sample and name not in self.streams:
+                self.streams[name]=Stream()
         for name,stream in self.streams.items():
             try:
                 x=sample.get(name)
@@ -61,6 +65,10 @@ class Monitor:
                 elif name=='body':
                     if len(x['poses'])!=24:raise ValueError('expected 24 body joints')
                     payload=[pose(p) for p in x['poses']]
+                elif name.endswith('_hand'):
+                    if x.get('active')!=1 or len(x['poses'])!=26:
+                        raise ValueError('hand tracking inactive or incomplete')
+                    payload=dict(active=1,poses=[pose(p) for p in x['poses']])
                 elif name.endswith('_controller'):
                     trigger=x['trigger'];primary=x['primary']
                     if type(trigger) not in (int,float) or not math.isfinite(trigger) or not 0<=trigger<=1:
@@ -105,6 +113,11 @@ class SDKReader:
             'body':(s.get_body_timestamp_ns,lambda:dict(poses=s.get_body_joints_pose()) if s.is_body_data_available() else {}),
             'motion':(s.get_motion_timestamp_ns,lambda:dict(serials=s.get_motion_tracker_serial_numbers(),poses=s.get_motion_tracker_pose()))}
         for side in ('left','right'):
+            hand_clock=getattr(s,'get_'+side+'_hand_timestamp_ns',None)
+            if callable(hand_clock):
+                getters[side+'_hand']=(hand_clock,lambda side=side:dict(
+                    active=getattr(s,'get_'+side+'_hand_is_active')(),
+                    poses=getattr(s,'get_'+side+'_hand_tracking_state')()))
             # Older SDKs keep body/bare-hand operation but report controllers unavailable.
             clock=getattr(s,'get_'+side+'_controller_timestamp_ns',lambda:0)
             getters[side+'_controller']=(clock,lambda side=side:dict(

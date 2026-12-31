@@ -19,6 +19,7 @@ from scripts.install_services import ROOT, BOOT_UNITS, install, quote, render_un
 from onboardmimic.robots.unitree_g1.setup_support import env_value, find_ros, lan_addresses, require_idle, run
 
 from onboardmimic.robots.unitree_g1.bridge import network
+from scripts import wbc_profiles
 
 
 def choose(prompt, choices, default):
@@ -131,8 +132,8 @@ def show_urls(access, origin=None):
         host = addresses[0][1] if addresses else 'ROBOT_IP'
         print('  Laptop terminal / 电脑终端: ssh -N -L 8769:127.0.0.1:8769 '+('-L 8773:127.0.0.1:8773 ' if origin else '')+user+'@'+host)
         print('  Laptop browser / 电脑浏览器: http://127.0.0.1:8769/')
-    print('Manual steps / 手动操作: Connect services / 连接服务 → Prepare posture / 准备姿态 → Start SONIC / 启动 SONIC')
-    print('API/UI recover to idle after restart; SONIC is never auto-started. / 后台重启后保持空闲，不自动启动 SONIC。')
+    print('Manual steps / 手动操作: Connect services / 连接服务 → Prepare posture / 准备姿态 → Start WBC / 启动控制器')
+    print('API/UI recover to idle after restart; the WBC stays stopped. / 后台重启后保持空闲，控制器保持停止。')
     if origin:
         print('OM + Lab / 数采与回放入口: '+origin+'/')
         print('Camera / 相机: forward video to robot UDP 18554; recording requires fresh video and SONIC feedback. / 将视频转发到机器人 UDP 18554；视频和 SONIC 反馈就绪后可采集。')
@@ -173,6 +174,7 @@ def main(argv=None):
     pico.add_argument('--pico', dest='pico', action='store_true')
     pico.add_argument('--no-pico', dest='pico', action='store_false')
     parser.set_defaults(pico=None)
+    wbc_profiles.arguments(parser)
     parser.add_argument('--ros-setup', type=Path)
     parser.add_argument('--unitree-ros-setup', type=Path)
     parser.add_argument('--upgrade', action='store_true', help='Migrate stopped services, preserving configuration / 迁移已停止的服务并保留配置')
@@ -215,6 +217,10 @@ def main(argv=None):
                 args.pico = True
         if not args.yes and not sys.stdin.isatty():
             raise RuntimeError('Use --yes with --access local|lan and --pico/--no-pico / 非交互执行请指定参数')
+        profile = args.wbc or ('sonic' if args.yes else choose('WBC / 选择控制器，both 同时安装', wbc_profiles.CHOICES, 'sonic'))
+        if profile == 'sonic' and (args.anchor_cache or args.anchor_python or args.anchor_offline):
+            parser.error('Anchor options require --wbc anchor1 or both')
+        profiles = wbc_profiles.plan(ROOT,Path.home(),profile,args.lab) if not args.install_only else {}
         access = args.access or ('local' if args.yes else choose('Access / 访问方式: local=SSH, lan=电脑+手机局域网', ('local', 'lan'), 'lan'))
         use_pico = args.pico if args.pico is not None else (False if args.yes else choose('PICO receiver / 配置 PICO 接收器', ('y', 'n'), 'n') == 'y')
         from scripts import prepare_lab_install as lab_install
@@ -236,11 +242,15 @@ def main(argv=None):
         if not args.configure_only:
             env = dict(os.environ, ROS_SETUP=str(ros), UNITREE_ROS_SETUP=str(workspace))
             command = ['bash', ROOT/'install_scripts/install_prebuilt.sh']
+            if profile != 'sonic':
+                command.append('--wbc='+profile)
             if use_pico:
                 command.append('--with-pico')
             run(command, cwd=str(ROOT), env=env)
         elif not (ROOT/'.venv/bin/python').is_file():
             raise RuntimeError('Install the package first / 请先完成安装和推理验证')
+        if profile != 'sonic':
+            wbc_profiles.prepare(ROOT,args)
         if args.lab:
             with tempfile.TemporaryDirectory(prefix='onboardmimic-lab-') as directory:
                 lab_output = Path(directory)/'bundle'
@@ -248,7 +258,7 @@ def main(argv=None):
                 lab_install.install_dependencies(lab_output)
         if args.install_only:
             print('Installation validated; services untouched / 安装验证完成，未改动服务。')
-            print('Next / 下一步: python3 scripts/setup.py --configure-only'+(' --pico' if use_pico else '')+('' if args.lab else ' --no-lab'))
+            print('Next / 下一步: python3 scripts/setup.py --configure-only --wbc '+profile+(' --pico' if use_pico else '')+('' if args.lab else ' --no-lab'))
             return
         require_idle()
         previous_manifest = config/'installed_services.json'
@@ -260,6 +270,9 @@ def main(argv=None):
             prepare_pico(previous_root)
         if args.lab:
             lab_install.install_bundle(ROOT, Path.home(), None, lab_files, dependencies=False)
+        require_idle()
+        wbc_profiles.apply(Path.home(),profiles)
+        subprocess.run(['systemctl','--user','daemon-reload'],check=True)
         if use_pico:
             run(['sudo', 'systemctl', 'enable', '--now', 'onboardmimic-pico-receiver.service'])
         run(['systemctl', '--user', 'start', *BOOT_UNITS, *(lab_install.LAB_UNITS if args.lab else ())])

@@ -38,6 +38,15 @@ class TwoJointRobot(RobotAdapter):
 
 
 class OtherBackend(S0Backend):
+    from onboardmimic.core.contracts import InputMode
+    modes = (InputMode('planner', 'Fixture velocity control', stop_action='hold'),)
+    initial_mode = 'planner'
+
+    def command_allowed(self, gateway): return gateway.input_mode == 'planner'
+    def accept_command(self, gateway, command, now): gateway.lease.accept(command, now)
+    def command_tick(self, gateway, telemetry, now):
+        gateway.last_packet = {'speed': gateway.lease.sample(now)[3]}
+
     id = 'test_s0'
     label = 'Fixture S0'
     compatible_robots = frozenset(('test_body',))
@@ -123,6 +132,7 @@ class AdapterTest(unittest.TestCase):
         for method in (connection,guard,launch,transport):method.assert_not_called()
         self.assertEqual(catalog['pairs'], [
             {'robot_id':'test_body','backend_id':'test_s0'},
+            {'robot_id':'unitree_g1','backend_id':'anchor1'},
             {'robot_id':'unitree_g1','backend_id':'sonic'}])
         backend=next(b for b in catalog['backends'] if b['id']=='test_s0')
         self.assertEqual(backend['capabilities'],['planner'])

@@ -10,6 +10,7 @@ OM and Lab share a repository and version, with independent runtimes connected t
 | --- | --- | --- |
 | OM + Lab 统一安装 / Unified installation | [安装](../README.md#v020-部署配置准备) | [Installation](../README_en.md#v020-deployment-configuration) |
 | 功能与独立开发 / Features and standalone development | [Lab 指南](../README.md) | [Lab guide](../README_en.md) |
+| Anchor 1 数采与回放 / Anchor 1 recording and replay | [使用说明](../README.md#anchor-1) | [Guide](../README_en.md#anchor-1) |
 | 采集到回放 / Recording through replay | [流程](pipeline.md) | [Workflow](pipeline_en.md) |
 | 采集配置与生命周期 / Collection configuration and lifecycle | [采集](collection.md) | [Collection](collection_en.md) |
 | 后台数据处理 / Background processing | [处理](background-export.md) | [Processing](background-export_en.md) |
@@ -25,5 +26,5 @@ OM and Lab share a repository and version, with independent runtimes connected t
 | 软件 WBC 契约 / Software WBC contract | [契约](wbc-contract.md) | [Contract](wbc-contract_en.md) |
 | SONIC 录制就绪 / SONIC recording readiness | [就绪条件](../../docs/SONIC_RECORD_READY.md) | [Readiness](../../docs/SONIC_RECORD_READY_en.md) |
 | 模式无关录制 / Mode-independent recording | [录制策略](../../docs/SONIC_MODE_INDEPENDENT_RECORDING.md) | [Recording policy](../../docs/SONIC_MODE_INDEPENDENT_RECORDING_en.md) |
-| OM 真机回放协议 / Physical replay protocol | [协议](../../docs/SONIC_REFERENCE_REPLAY.md) | [Protocol](../../docs/SONIC_REFERENCE_REPLAY_en.md) |
+| SONIC 真机回放协议 / SONIC physical replay protocol | [协议](../../docs/SONIC_REFERENCE_REPLAY.md) | [Protocol](../../docs/SONIC_REFERENCE_REPLAY_en.md) |
 | 部署与切换 / Deployment and activation | [部署](../../docs/INCREMENTAL_DEPLOYMENT.md) | [Deployment](../../docs/INCREMENTAL_DEPLOYMENT_en.md) |

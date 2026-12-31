@@ -9,13 +9,22 @@ from onboardmimic_lab.console import make_server, embed_origin
 
 
 class EmbedTest(unittest.TestCase):
-    def server(self, origins=()):
+    def server(self, origins=(), host='127.0.0.1'):
         client=Mock();client.command.return_value={'state':'idle'}
-        server=make_server(client,embed_origins=origins)
+        server=make_server(client,host=host,embed_origins=origins)
         thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         def close():server.shutdown();server.server_close();thread.join()
         self.addCleanup(close)
         return client,'http://127.0.0.1:'+str(server.server_port)
+
+    def test_auto_embed_tracks_socket_not_client_supplied_host(self):
+        _,url=self.server(['auto'],host='0.0.0.0')
+        for ip in ('127.0.0.1','127.0.0.2'):
+            req=Request(url.replace('127.0.0.1',ip)+'/embed',headers={'Host':'192.0.2.1:8773'})
+            with urlopen(req) as r:
+                self.assertIn(f'frame-ancestors http://{ip}:8769;',r.headers['Content-Security-Policy'])
+                self.assertIn(f'data-embed-origins="http://{ip}:8769"'.encode(),r.read())
+        with urlopen(url+'/') as r:self.assertIn("frame-ancestors 'none'",r.headers['Content-Security-Policy'])
 
     def test_default_deny_and_explicit_origins_only_on_embed(self):
         _,url=self.server()

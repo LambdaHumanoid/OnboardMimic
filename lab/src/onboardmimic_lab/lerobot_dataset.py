@@ -9,6 +9,8 @@ import time
 
 from .dataset_io import digest, write_json
 
+from .adapters import anchor_native
+
 FORMAT = 'onboardmimic_lerobot_v21'
 PROFILE = 'sonic_body_only_v1'
 
@@ -39,13 +41,15 @@ def verify(root):
 
 def verify_artifacts(root, m):
     root=Path(root)
-    if m.get('format') != FORMAT or m.get('profile') != PROFILE:
-        raise ValueError('Unsupported OpenLambda recording profile')
+    if m.get('format') != FORMAT or m.get('profile') not in (PROFILE,anchor_native.PROFILE):
+        raise ValueError('Unsupported recording profile')
     if m.get('reference_evidence') != 'consumed_at_capture':
         raise ValueError('Missing consumed-reference provenance')
     from .contracts import validate_spec, fingerprint
     source=m['source_manifest']
     spec=validate_spec(source['controller_spec'])
+    if (m['profile']==anchor_native.PROFILE)!=(spec['backend_id']=='anchor1'):
+        raise ValueError('Recording profile mismatch')
     if fingerprint(spec)!=source['contract_sha256']:raise ValueError('Controller contract fingerprint mismatch')
     if set(m['files']) != {'data.parquet', 'ego_view.mp4'}:
         raise ValueError('Invalid episode files')
@@ -140,7 +144,8 @@ def _export(root):
     original = verify_raw(root)
     timings['verify_raw_s'] = time.monotonic()-stage
     spec = original['controller_spec']
-    if spec.get('schema_version') != 2 or spec.get('backend_id') != 'sonic':
+    anchor = spec.get('backend_id') == 'anchor1'
+    if spec.get('schema_version') != 2 or spec.get('backend_id') not in ('anchor1','sonic'):
         raise ValueError('OpenLambda body export requires SONIC native data')
     for partial in root.glob('.export-*'):
         if len(partial.name)==40 and all(c in '0123456789abcdef' for c in partial.name[8:]) and partial.is_dir() and not partial.is_symlink():
@@ -179,7 +184,7 @@ def _export(root):
                                    pixels.min(axis=0),pixels.max(axis=0),len(pixels))
                 at=s['timestamp_monotonic_ns']
                 if start is None:start=at
-                row=body_fields(s,spec)
+                row=anchor_native.body_fields(s) if anchor else body_fields(s,spec)
                 row.update(timestamp=(at-start)/1e9,frame_index=count,segment_index=aligned['segment_index'],
                     task=original.get('task',''),**{
                     'source.robot_index':s['index'],
@@ -223,9 +228,12 @@ def _export(root):
         # Same metadata role as OpenLambda source_manifest; no raw tensors/log payloads.
         retained={k:v for k,v in original.items() if k not in ('storage','export','error','aligned_manifest')}
         retained.update(status='saved')
-        names=next(v['joint_names'] for k,v in spec['state'].items() if k.startswith('his_body_joint_positions_'))
-        ordered=[None]*29
-        for i,hw in enumerate(spec['loaded_parameters']['mujoco_to_isaaclab']):ordered[hw]=names[i]
+        if anchor:
+            ordered=spec['state']['q']['joint_names']
+        else:
+            names=next(v['joint_names'] for k,v in spec['state'].items() if k.startswith('his_body_joint_positions_'))
+            ordered=[None]*29
+            for i,hw in enumerate(spec['loaded_parameters']['mujoco_to_isaaclab']):ordered[hw]=names[i]
         result=dict(format=FORMAT,id=root.name,profile=PROFILE,reference_evidence='consumed_at_capture',task=original.get('task',''),frames=count,
             rejected_frames=stats['rejected_rows'],nominal_fps=50,duration_s=(at-start+spec['period_ns'])/1e9,
             timing='50Hz sample-order dataset/video timeline; actual clocks retained in source.robot_*_ns',segments=segments,
@@ -236,6 +244,11 @@ def _export(root):
             state_semantics='SONIC consumed observation: joint velocity after observation guard',
             source_manifest=retained,
             files={name:digest(staging/name) for name in ('data.parquet','ego_view.mp4')})
+        if anchor:
+            result.update(profile=anchor_native.PROFILE,state_dim=29,state_layout=['body_q[29]'],
+                          action_layout=['anchor1_motion_token[64]'],missing_sources=['hands'],
+                          state_semantics='Measured LowState joint positions in hardware order',
+                          input_modes=spec['record_modes'])
         for name in result['files']:
             with (staging/name).open('rb') as f:os.fsync(f.fileno())
         verify_artifacts(staging,result)
@@ -256,7 +269,8 @@ def _export(root):
             cpu_before_publish_s=time.process_time()-cpu_started)
         stage = time.monotonic()
         progress.update('saving')
-        result=publish(root.parent.parent,staging,result,image_stats)
+        destination = root.parent.parent/'anchor1' if anchor else root.parent.parent
+        result=publish(destination,staging,result,image_stats)
         cleanup(root)
         timings['publish_cleanup_s'] = time.monotonic()-stage
         print(json.dumps(dict(event='data_processing_complete', episode_id=root.name,

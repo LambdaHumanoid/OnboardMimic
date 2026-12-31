@@ -6,7 +6,7 @@ from ..contracts import validate_spec
 
 def capture_adapter(config):
     name = config.get('capture_adapter')
-    if name in ('reference-v1', 'sonic-native-v2'):
+    if name in ('reference-v1', 'native-v2', 'sonic-native-v2'):
         from .reference_capture import ReferenceCapture
         adapter = ReferenceCapture()
         adapter.id = name
@@ -47,7 +47,7 @@ def load_spec(config):
             raise ValueError('等待 OM 导出真实原生 spec / Waiting for OM native spec') from None
     else: value = config['controller_spec']
     spec = validate_spec(value)
-    expected = 2 if config.get('capture_adapter') == 'sonic-native-v2' else 1
+    expected = 2 if config.get('capture_adapter') in ('native-v2', 'sonic-native-v2') else 1
     if spec['schema_version'] != expected: raise ValueError('capture/spec version mismatch')
     if 'controller_spec_file' in config and expected == 2 and (spec.get('test_fixture') is not False or spec.get('physical_source') is not True):
         raise ValueError('exported native spec must identify a real physical source, not a fixture')

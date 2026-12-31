@@ -21,17 +21,28 @@ CAPACITY = 16
 MAX_PENDING_NS = 250_000_000
 
 
-def _publish(items, replies, port, export_spec, parent_pid):
+def _publish(items, replies, port, export_spec, parent_pid, demand=None):
     import zmq
     context = zmq.Context()
-    socket = context.socket(zmq.PUB)
+    # Default XPUB reports the first subscription and last cancellation per
+    # prefix, including disconnects. A second Lab client must not mute the first.
+    socket = context.socket(zmq.XPUB if demand is not None else zmq.PUB)
+    prefixes = set()
     socket.setsockopt(zmq.LINGER, 0)
     socket.setsockopt(zmq.SNDHWM, 16)
     try:
         socket.bind('tcp://127.0.0.1:'+str(port))
         replies.send(dict(kind='ready'))
         while os.getppid() == parent_pid:
-            try: item = items.get(timeout=.05)
+            if demand is not None:
+                for _ in range(32):
+                    try: message = socket.recv(zmq.NOBLOCK)
+                    except zmq.Again: break
+                    if message and TOPIC.startswith(message[1:]):
+                        if message[0] == 1: prefixes.add(message[1:])
+                        elif message[0] == 0: prefixes.discard(message[1:])
+                demand.value = bool(prefixes)
+            try: item = items.get(timeout=.01 if demand is not None else .05)
             except queue.Empty: continue
             if item is None: break
             sequence, enqueued_ns, kind, value = item
@@ -71,12 +82,14 @@ def _publish(items, replies, port, export_spec, parent_pid):
 
 
 class Publication:
-    def __init__(self, port, export_spec=None):
+    def __init__(self, port, export_spec=None, *, on_demand=False):
         ctx = multiprocessing.get_context('spawn')
         self.items = ctx.Queue(maxsize=CAPACITY)
         self.replies, reply_sender = ctx.Pipe(duplex=False)
-        self.process = ctx.Process(target=_publish,
-            args=(self.items,reply_sender,port,export_spec,os.getpid()), daemon=True)
+        self.demand = ctx.RawValue('b', 0) if on_demand else None
+        args = (self.items,reply_sender,port,export_spec,os.getpid())
+        if on_demand: args += (self.demand,)
+        self.process = ctx.Process(target=_publish, args=args, daemon=True)
         self.pending = deque(); self.sequence = 0; self.latest = None
         self.error = None; self.closed = False
         try:
@@ -110,6 +123,10 @@ class Publication:
 
     def submit(self, kind, value):
         if self.closed or self.error: raise RuntimeError(self.error or 'Telemetry publisher closed')
+        # Only gate sample distribution. Exporting the contract and processing
+        # execution evidence must work before the first recorder subscribes.
+        if kind == 'sample' and self.demand is not None and not self.demand.value:
+            return
         # Count unacknowledged items, not just the queue: include the worker and
         # feeder thread so memory and outstanding work stay bounded together.
         if len(self.pending) >= CAPACITY:

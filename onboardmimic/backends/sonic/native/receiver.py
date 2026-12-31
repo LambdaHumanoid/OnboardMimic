@@ -11,6 +11,40 @@ from .consumption import NativeJoin, RAW_TOPIC
 from .publication import Publication
 
 
+class RepeatCommit:
+    """Rate-limit expensive diagnostics for repeated DDS writes of one command.
+
+    All events still run through NativeJoin, including its clock, continuity,
+    session, generation and authority gates. Never group across a counter gap.
+    """
+    def __init__(self):
+        self.identity = self.sequence = None
+        self.at = 0
+        self.last_reason = None
+
+    def quiet_rejection(self, repeated, reason):
+        previous, self.last_reason = self.last_reason, reason
+        return (repeated and reason == previous and
+                reason in ('authority_lost', 'session_or_manifest'))
+
+    def repeated(self, event, now):
+        if (event.get('kind') != 2 or event.get('authority') is not False
+                or type(event.get('publication_sequence')) is not int):
+            self.identity = self.last_reason = None
+            return False
+        key = (event.get('native_session'), event.get('generation'), event.get('stream'),
+               event.get('seq'), event.get('send_ns'), event.get('authority'),
+               event.get('queue_drops'), event.get('serialization_drops'),
+               event.get('audit_drops'), event.get('audit_failed'))
+        previous, self.sequence = self.sequence, event.get('publication_sequence')
+        if (key == self.identity and type(previous) is int and self.sequence == previous+1
+                and 0 <= now-self.at < 100000000):
+            return True
+        self.last_reason = None
+        self.identity, self.at = key, now
+        return False
+
+
 class Receiver:
     def __init__(self, native_port, bridge_port, publish_port, export_spec=None, *, isolate_audit=False):
         self.ports = [int(native_port), int(bridge_port), int(publish_port)]
@@ -50,7 +84,12 @@ class Receiver:
         audit_type = ProcessAudit if self.isolate_audit else Audit
         audit = None if os.environ.get('OM_SONIC_AUDIT')=='0' else audit_type(
             Path(os.environ.get('OM_SONIC_AUDIT_DIR','var/logs'))/('consumption-receiver-'+str(self.ports[2])+'.jsonl'))
+        repeated = RepeatCommit()
+        quiet = False
         def trace(stage, **fields):
+            if (stage == 'rejected' and fields.get('source') == 'bridge'
+                    and repeated.quiet_rejection(quiet, fields.get('reason'))):
+                return
             if audit:audit.emit(stage,**fields)
         self.join.trace=trace
         from .join_profile import JoinProfile
@@ -62,7 +101,11 @@ class Receiver:
         previous_attempt = None
         sockets = []; publisher = None
         try:
-            publisher = Publication(self.ports[2], self.export_spec)
+            publisher = Publication(self.ports[2], self.export_spec,
+                                    on_demand=getattr(self.join, 'publish_on_demand', False))
+            if self.isolate_audit and audit:
+                self.diagnostics['worker_pids'] = dict(receiver=os.getpid(),
+                    audit=audit.process.pid, publisher=publisher.process.pid)
             for port in self.ports[:2]:
                 s = context.socket(zmq.SUB); sockets.append(s)
                 s.setsockopt(zmq.LINGER, 0); s.setsockopt(zmq.RCVHWM, 64)
@@ -92,15 +135,20 @@ class Receiver:
                         if len(frames) != 2 or frames[0] != RAW_TOPIC: raise ValueError('Invalid native envelope')
                         received_ns = time.monotonic_ns()
                         cpu_start = time.thread_time_ns()
-                        event = json.loads(frames[1])
+                        if source == 'native' and hasattr(self.join, 'decode_native'):
+                            event = self.join.decode_native(frames[1])
+                        else:
+                            event = json.loads(frames[1])
                         decoded_ns = time.monotonic_ns()
+                        quiet = source == 'bridge' and repeated.repeated(event, decoded_ns)
                         if loop:
                             loop.mark('decode')
                             loop.received(source_index, event, received_ns)
-                        trace('received',source=source,received_ns=received_ns,decoded_ns=decoded_ns,**{k:event[k] for k in (
-                            'native_session','kind','index','stream','seq','generation','published_monotonic_ns','at_ns','finished_ns','send_ns',
-                            'inference_ok','command_ok','authority','queue_drops','serialization_drops',
-                            'audit_drops','audit_failed','publication_sequence','timing','mode','buffer_replacement') if k in event and k!='at_ns'},source_ns=event.get('at_ns'))
+                        if not quiet:
+                            trace('received',source=source,received_ns=received_ns,decoded_ns=decoded_ns,**{k:event[k] for k in (
+                                'native_session','kind','index','stream','seq','generation','published_monotonic_ns','at_ns','finished_ns','send_ns',
+                                'inference_ok','command_ok','authority','queue_drops','serialization_drops',
+                                'audit_drops','audit_failed','publication_sequence','timing','mode','buffer_replacement') if k in event and k!='at_ns'},source_ns=event.get('at_ns'))
                         if event.get('kind') in (0, 1, 2):
                             self.diagnostics[source+'_'+str(event['kind'])] = dict(
                                 received_ns=received_ns, decoded_ns=decoded_ns, **{k:event[k] for k in
@@ -124,6 +172,7 @@ class Receiver:
                             try:
                                 sample = self.join.ingest(source, event, take_ownership=True)
                             finally:
+                                quiet = False
                                 if profile: profile.finish(source,event)
                             ingest_finished_ns = time.monotonic_ns()
                             spec = self.join.spec

@@ -1,5 +1,6 @@
 """Systemd connection presentation, independent of robot protocols."""
 import json
+import subprocess
 from pathlib import Path
 
 class ServiceConnection:
@@ -10,6 +11,26 @@ class ServiceConnection:
 
     def systemctl(self, runner, *args):
         return runner(['systemctl','--user',*args],capture_output=True,text=True,timeout=4)
+
+    def unstarted(self):
+        """Only for an idle configuration change before hardware connection."""
+        expected = dict(LoadState='loaded', ActiveState='inactive', SubState='dead',
+                        MainPID='0', Result='success', ExecMainStartTimestampMonotonic='0', Job='')
+        units = {self.connect_unit, self.bridge_unit}
+        try:
+            result = self.systemctl(subprocess.run, 'show', self.connect_unit, self.bridge_unit,
+                                    '--all', '--no-pager', '--property=Id,'+','.join(expected))
+        except (OSError, subprocess.SubprocessError):
+            return False
+        if result.returncode:
+            return False
+        for block in result.stdout.strip().split('\n\n'):
+            props = dict(line.split('=',1) for line in block.splitlines() if '=' in line)
+            unit = props.pop('Id',None)
+            if unit not in units or props != expected:
+                return False
+            units.remove(unit)
+        return not units
 
     def status(self, base, runner):
         s = dict(base)
@@ -22,7 +43,8 @@ class ServiceConnection:
                      and props.get('Result') == 'success' and bridge_props.get('ActiveState') == 'active'
                      and bridge_props.get('MainPID', '0').isdigit() and int(bridge_props.get('MainPID', '0')) > 0)
         s['setup_state'] = setup
-        s['setup_available'] = s.get('state') in ('stopped','error') and not s.get('pids') and setup != 'activating'
+        s['setup_available'] = (s.get('state') in ('stopped','error') and not s.get('pids')
+                                and setup != 'activating' and not (s.get('backend_switch') or {}).get('pending'))
         s['setup_error'], s['setup_message'] = '', ''
         try:
             # The producer may still use an earlier, code-equivalent release.

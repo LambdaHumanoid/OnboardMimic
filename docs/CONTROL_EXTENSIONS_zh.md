@@ -2,7 +2,9 @@
 
 [English](CONTROL_EXTENSIONS.md) · 简体中文
 
-当前源码只提供一条使用路径：**安装检查 → 连接服务 → 准备姿态 → 启动 SONIC → Planner 或 PICO Pose**。PICO 是可选项，没有头显也能完整使用 Planner。
+本页介绍 SONIC。使用 Anchor 1 或同时安装两个控制器，请参阅 [Anchor 1 安装与控制](../onboardmimic/backends/anchor1/README.md)、[数采与回放](../lab/README.md#anchor-1)和 [SkyDive](SKYDIVE.md)。
+
+**安装检查 → 连接服务 → 准备姿态 → 启动 SONIC → Planner 或 PICO Pose**。PICO 是可选项，没有头显也能完整使用 Planner。
 
 本页对应 `main` 分支的 OnboardMimic 目录布局。不要将源码覆盖进正在运行的安装，升级请按[迁移指南](UPGRADE_zh.md)操作。
 
@@ -31,7 +33,7 @@ ssh -N -L 8769:127.0.0.1:8769 -L 8773:127.0.0.1:8773 USER@ROBOT_HOST
 
 ### 按网页顺序操作
 
-电脑控制台入口为 `/` 或 `/real`；手机控制台入口为 `/remote` 或 `/real/remote`，推荐横屏，左侧行走摇杆、右侧转向摇杆，松手停止对应输入。安装向导选择 `lan` 后即可手机直连；其他安装方式见[局域网访问配置](#lan-access)；电脑可继续通过 SSH 隧道访问。
+电脑控制台的 Planner 和 Pose 使用 `/real`，SkyDive 使用 `/sim`，均控制同一台机器人。手机路由追加 `/remote`。原入口 `/` 和 `/remote` 仍可用。手机推荐横屏，左侧行走摇杆、右侧转向摇杆，松手停止对应输入。安装向导选择 `lan` 后即可手机直连；其他安装方式见[局域网访问配置](#lan-access)；电脑可继续通过 SSH 隧道访问。
 
 1. **连接服务**：先可靠支撑机器人，再点击此按钮。连接流程会检查反馈，按需请求宇树释放原运动模式，再启动桥接。启动检查包含约 3 秒的等待，请等页面显示“控制服务已连接”且“准备姿态”按钮可用；此步骤不会回正或启动 SONIC。
 2. **准备姿态**：可靠支撑下显式执行，等待实际回正完成，姿态过渡时间为 3 秒。

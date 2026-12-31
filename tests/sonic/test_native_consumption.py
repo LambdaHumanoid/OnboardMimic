@@ -232,13 +232,19 @@ class NativeConsumptionTests(unittest.TestCase):
         for _ in range(3):
             s=socket.socket();s.bind(('127.0.0.1',0));ports.append(s.getsockname()[1]);holders.append(s)
         for s in holders:s.close()
-        context=zmq.Context();pubs=[context.socket(zmq.PUB) for _ in range(2)]
+        context=zmq.Context();pubs=[context.socket(zmq.XPUB) for _ in range(2)]
         for p,port in zip(pubs,ports):p.bind('tcp://127.0.0.1:'+str(port))
         sub=context.socket(zmq.SUB);sub.setsockopt(zmq.SUBSCRIBE,TOPIC);sub.connect('tcp://127.0.0.1:'+str(ports[2]))
         with tempfile.TemporaryDirectory() as directory:
-            path=Path(directory)/'spec.json';receiver=Receiver(*ports,export_spec=path);receiver.thread.start()
+            path=Path(directory)/'spec.json';receiver=Receiver(*ports,export_spec=path)
+            receiver.thread.start()
             try:
                 observed={}
+                # Both threaded and spawned receivers subscribe after their publisher starts.
+                for pub in pubs:
+                    self.assertTrue(pub.poll(6000), receiver.error or "Missing raw subscription")
+                    self.assertEqual(pub.recv(), bytes([1])+RAW_TOPIC)
+                self.assertIsNone(receiver.error)
                 for i in range(30):
                     now=time.monotonic_ns();delta=now-self.now
                     attempt=deepcopy(self.attempt);mapping=deepcopy(self.mapping);commit=deepcopy(self.commit)

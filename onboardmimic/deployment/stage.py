@@ -10,7 +10,11 @@ def stage(current, candidate):
     current,candidate=Path(current).resolve(),Path(candidate).resolve()
     if current==candidate:raise ValueError('Never stage over the live release')
     before,after=manifest(current),manifest(candidate);plan=impact(before,after)
-    for name in ('.venv','.lab-venv'):
+    # Reference WBC inference is intentionally isolated from OM's API
+    # environment.  Keep its prepared interpreter attached to every complete
+    # candidate; otherwise the WBC can pass asset checks and then exit before
+    # its first protected output after activation.
+    for name in ('.venv', '.lab-venv', '.venv-reference'):
         source=current/name;dest=candidate/name
         if not source.exists():raise ValueError('Missing runtime environment: '+name)
         if not dest.exists():dest.symlink_to(source.resolve())

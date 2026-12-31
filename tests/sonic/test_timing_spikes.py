@@ -19,6 +19,20 @@ def feed(s,row): s.observe(row,json.dumps(row)+'\n')
 
 
 class SpikeTests(unittest.TestCase):
+    def test_anchor_policy_is_not_a_sonic_decoder(self):
+        for ns in (12_700_000,20_000_000,20_000_001):
+            row=attempt(duration=ns)
+            self.assertEqual(SpikeRecorder.trigger(row)['decoder_wall_ns'],ns)
+            row['timing']={'scope':'anchor_policy'}
+            result=SpikeRecorder.trigger(row)
+            if ns <= 20_000_000:
+                self.assertIsNone(result)
+            else:
+                self.assertEqual(result['policy_wall_ns'], ns)
+                self.assertNotIn('decoder_wall_ns',result)
+        row.update(published_monotonic_ns=row['at_ns']-41_000_000)
+        self.assertEqual(SpikeRecorder.trigger(row)['kind'],'telemetry_receive_delay')
+
     def test_no_gap_still_preserves_spike_before_after_and_coalesces(self):
         with tempfile.TemporaryDirectory() as d:
             s=SpikeRecorder(d)

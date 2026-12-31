@@ -1,6 +1,6 @@
 """Spike evidence retained independently of rotating logs, on the audit worker only.
 
-Decoder >10 ms or control entry to inference completion >20 ms starts a fixed
+SONIC decoder >10 ms, Anchor policy >20 ms, or control entry to inference completion >20 ms starts a fixed
 200 ms before/after receive-time window. Telemetry receive or join delay above
 40 ms also triggers retention, independently of inference speed or frame gaps. Adjacent triggers share that window;
 sustained spikes create further windows rather than extending memory forever.
@@ -59,6 +59,12 @@ class SpikeRecorder:
             return None
         start, end = row.get('source_ns'), row.get('finished_ns')
         if not isinstance(start, int) or not isinstance(end, int) or not 0 < start <= end:
+            return None
+        # Anchor measures the entire policy call, including FK, history, encoder,
+        # decoder and IPC. Do not label it as a SONIC decoder measurement.
+        if (row.get('timing') or {}).get('scope') == 'anchor_policy':
+            if end-start > cls.CONTROL_NS:
+                return dict(event=row, kind='anchor_policy', policy_wall_ns=end-start)
             return None
         stages = (row.get('timing') or {}).get('control_stages_ns') or []
         control = end - stages[0] if stages and isinstance(stages[0], int) and 0 < stages[0] <= start else None

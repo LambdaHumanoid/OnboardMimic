@@ -2,7 +2,7 @@
 
 [English](lerobot-storage_en.md) · 简体中文
 
-新 SONIC 录制追加到采集根目录下的同一个 LeRobot v2.1 数据集，不回退读取旧格式录制。
+SONIC 使用采集根目录，Anchor 1 使用其下的 `anchor1/` 目录。每个数据集独立编号，目录结构相同。
 
     data/chunk-000/episode_000000.parquet
     videos/chunk-000/observation.images.ego_view/episode_000000.mp4
@@ -11,9 +11,15 @@
     meta/episodes.jsonl
     meta/episodes_stats.jsonl
 
-LeRobot episode_index 全局连续。task_index 对应任务描述，每个任务可包含多条 episode。任务内显示编号和采集人员保存在 OM 元数据中。episodes.jsonl 的 om 扩展保存采集 ID、模型/配置身份、匹配片段、哈希和统计；官方读取器忽略该扩展。
+每个数据集内的 `episode_index` 连续递增。task_index 对应任务描述，每个任务可包含多条 episode。任务内显示编号和采集人员保存在 OM 元数据中。episodes.jsonl 的 om 扩展保存采集 ID、模型/配置身份、匹配片段、哈希和统计；官方读取器忽略该扩展。
 
-## 内容
+## Anchor 1 · `anchor1_feedback_v1`
+
+- `observation.state` 为 G1 硬件顺序的 29 个关节角。`action` 为解码器实际使用的 64 维动作 token。
+- `source.input_mode` 的 0、1、2 对应 Planner、Pose、SkyDive，可在一条 episode 中变化。
+- `observation.sparse` 保存解码器稀疏参考，`observation.raw_proprio` 保存本体历史。真机回放使用实时反馈构建历史。详见[回放页](replay-console.md)。
+
+## SONIC
 
 - observation.state：float32 state32（29 个身体绝对关节角 + gravity3）。
 - action：SONIC 实际使用的 float32 motion token64。

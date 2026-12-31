@@ -2,6 +2,8 @@
 
 > JP6 offers both a runtime package and a source installer; see [JetPack 6](JETPACK6.md). The build instructions below target JP5.
 
+This guide covers SONIC. For Anchor 1 or a dual-controller installation, see [Anchor 1 setup and controls](../onboardmimic/backends/anchor1/README.md), [recording and replay](../lab/README_en.md#anchor-1) and [SkyDive](SKYDIVE.md).
+
 English · [简体中文](SOURCE_BUILD_zh.md)
 
 > For the supported G1 / JP5 configuration, start with the [v0.2.1 prebuilt packages](PREBUILT.md). This guide is for modifying or rebuilding the controller and engines.

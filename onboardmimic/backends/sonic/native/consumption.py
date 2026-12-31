@@ -105,6 +105,7 @@ def controller_spec(native, bridge):
 
 
 class NativeJoin:
+    make_spec = staticmethod(controller_spec)
     def __init__(self, clock_ns=time.monotonic_ns, capacity=256):
         self.clock_ns, self.capacity = clock_ns, capacity
         from .continuity import ConsumptionContinuity
@@ -157,7 +158,7 @@ class NativeJoin:
             self.sessions[source] = session
             self.manifests[source] = manifest if take_ownership else deepcopy(manifest)
             if len(self.manifests) == 2:
-                self.spec = controller_spec(self.manifests['native'], self.manifests['bridge'])
+                self.spec = self.make_spec(self.manifests['native'], self.manifests['bridge'])
                 self.contract = fingerprint(self.spec)
             return None
         if self.sessions.get(source) != session or self.spec is None:

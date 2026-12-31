@@ -21,7 +21,7 @@
 <div class="replay-right-column">
 <aside class="replay-media" aria-labelledby="replay-media-title">
 <p id="replay-media-title" class="replay-media-title" data-zh="录制视频" data-en="Recorded video">录制视频</p>
-<video id="replay-recorded-video" controls preload="metadata" hidden></video><p id="replay-preview-error" class="replay-muted" hidden data-zh="录制视频预览暂不可用。" data-en="Recorded video preview is unavailable.">录制视频预览暂不可用。</p>
+<video id="replay-recorded-video" controls preload="metadata" hidden></video><p id="replay-preview-error" class="replay-muted" role="status" hidden></p><button id="replay-preview-retry" type="button" hidden data-zh="重试视频预览" data-en="Retry video preview">重试视频预览</button>
 <p id="replay-video-placeholder" data-zh="选择一条数据查看视频" data-en="Choose an episode to view its video">选择一条数据查看视频</p>
 </aside>
 <details id="replay-execution-details" hidden><summary data-zh="执行详情" data-en="Execution details">执行详情</summary><p id="replay-real-model"></p><p class="replay-muted" data-zh="进度表示受保护输出已提交，不表示电机已到位。停止确认不代表已确认触地。回放由机载后台执行，不依赖页面续租；重连不会自动开始新的回放。" data-en="Progress means protected output submission, not motor arrival. Stop confirmation does not verify ground contact. Replay runs onboard without browser renewal; reconnecting never starts a new replay.">进度表示受保护输出已提交，不表示电机已到位。停止确认不代表已确认触地。回放由机载后台执行，不依赖页面续租；重连不会自动开始新的回放。</p></details>

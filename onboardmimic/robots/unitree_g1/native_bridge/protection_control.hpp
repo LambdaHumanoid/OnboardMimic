@@ -9,6 +9,7 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 #include <poll.h>
+#include <mutex>
 #include <chrono>
 #include <fstream>
 #include <filesystem>
@@ -18,7 +19,15 @@ struct ProtectionControl {
  using Json=nlohmann::json;
  static uint64_t now_ns(){return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();}
  Json query_last_failure=nullptr;uint64_t query_count=0,query_failures=0;
- Json query_diagnostics()const{return {{"requests",query_count},{"failures",query_failures},{"last_failure",query_last_failure}};}
+ mutable std::mutex diagnostics_mutex;
+ Json query_diagnostics()const{
+  std::lock_guard<std::mutex> guard(diagnostics_mutex);
+  return {{"requests",query_count},{"failures",query_failures},{"last_failure",query_last_failure}};
+ }
+ void record_failure(Json diagnostic){
+  std::lock_guard<std::mutex> guard(diagnostics_mutex);
+  ++query_failures;query_last_failure=std::move(diagnostic);
+ }
  struct Pending {int fd=-1;uint64_t accepted_ns=0;};
  std::array<Pending,4> pending{};
  int listener=-1,pidfd=-1;std::string path;pid_t owner=0;
@@ -68,6 +77,19 @@ struct ProtectionControl {
  }
  // Accept/receive outside the motor lock. Handler alone acquires that lock;
  // no filesystem lookup, PID opening or JSON parsing belongs in the TX loop.
+ // Only the socket worker owns pending peers. Wake on new connections or
+ // data from a peer that connected before it was scheduled to send.
+ template<class Running,class Handle> void serve(Running running,Handle handle){
+  while(running()){
+   std::array<pollfd,1+std::tuple_size<decltype(pending)>::value> fds{};
+   fds[0]={listener,POLLIN,0};
+   for(size_t i=0;i<pending.size();++i)fds[i+1]={pending[i].fd,POLLIN,0};
+   auto rc=poll(fds.data(),fds.size(),10);
+   if(rc<0&&errno==EINTR)continue;
+   if(rc<0||(fds[0].revents&(POLLERR|POLLHUP|POLLNVAL)))throw std::runtime_error("protection listener failed");
+   if(running())serve_once(handle);
+  }
+ }
  template<class Handle> void serve_once(Handle handle){
   // A connect() can complete before its client is scheduled to send(). Keep
   // a bounded set of peers across ticks; never wait under the motor lock or
@@ -75,7 +97,7 @@ struct ProtectionControl {
   int fd=accept4(listener,nullptr,nullptr,SOCK_NONBLOCK|SOCK_CLOEXEC);
   if(fd>=0){
    auto slot=std::find_if(pending.begin(),pending.end(),[](const auto& p){return p.fd<0;});
-   if(slot==pending.end()){++query_failures;query_last_failure={{"at_ns",now_ns()},{"stage","accept"},{"error","pending_capacity"}};close(fd);}
+   if(slot==pending.end()){record_failure({{"at_ns",now_ns()},{"stage","accept"},{"error","pending_capacity"}});close(fd);}
    else {*slot={fd,now_ns()};}
   }
   for(auto& entry:pending){
@@ -85,7 +107,7 @@ struct ProtectionControl {
    if(available<0&&errno==EINTR)continue;
    fd=entry.fd;entry.fd=-1;
    Json response;Json diagnostic={{"accepted_ns",entry.accepted_ns},{"handling_ns",now_ns()},{"stage","peer_identity"}};
-   ++query_count;
+   {std::lock_guard<std::mutex> guard(diagnostics_mutex);++query_count;}
    try{
     ucred peer{};socklen_t size=sizeof(peer);if(getsockopt(fd,SOL_SOCKET,SO_PEERCRED,&peer,&size)||peer.uid!=getuid())throw std::runtime_error("unauthorized peer");
     diagnostic["peer_pid"]=peer.pid;diagnostic["stage"]="wait_request";
@@ -106,7 +128,7 @@ struct ProtectionControl {
    auto sent=send(fd,encoded.data(),encoded.size(),MSG_NOSIGNAL|MSG_DONTWAIT);int send_errno=errno;
    diagnostic["finished_ns"]=now_ns();
    if(sent!=ssize_t(encoded.size())){diagnostic["stage"]="send_response";diagnostic["send_errno"]=send_errno;diagnostic["send_failed"]=true;}
-   if(diagnostic.contains("error")||diagnostic.contains("send_failed")){++query_failures;query_last_failure=std::move(diagnostic);}
+   if(diagnostic.contains("error")||diagnostic.contains("send_failed"))record_failure(std::move(diagnostic));
    close(fd);
   }
  }

@@ -14,7 +14,7 @@ class LabInstallBundleTest(unittest.TestCase):
         self.assertIn('/opt/OM/.lab-venv/bin/python',files['units/onboardmimic-lab-collector.service'])
         self.assertNotIn('PartOf=',files['units/onboardmimic-lab-collector.service'])
         capture=json.loads(files['config/collection.json'])
-        self.assertEqual(capture['capture_adapter'],'sonic-native-v2')
+        self.assertEqual(capture['capture_adapter'],'native-v2')
         self.assertNotIn('max_duration_s',capture)
         self.assertIn(capture['controller_spec_file'],runtime)
         self.assertNotIn('systemctl',files['install-dependencies.sh'])

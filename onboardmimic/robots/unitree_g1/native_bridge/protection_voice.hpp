@@ -3,6 +3,7 @@
 #include "protection_voice_pcm.hpp"
 #include "operation_voice_pcm.hpp"
 #include "operation_voice_queue.hpp"
+#include "support.hpp"
 #include <rclcpp/rclcpp.hpp>
 #include <unitree_api/msg/request.hpp>
 #include <unitree_api/msg/response.hpp>
@@ -42,6 +43,7 @@ class ProtectionVoice {
    for(int repeat=0;repeat<2;++repeat)batch.insert(batch.end(),protection_voice_pcm.begin(),protection_voice_pcm.end());
    uint64_t seen=0;size_t offset=batch.size();std::string stream;
    const uint8_t* data=batch.data();size_t size=batch.size();bool protecting=false;
+   OperationClip active=OperationClip::none;
    auto due=std::chrono::steady_clock::now();
    while(!stopping.load()&&rclcpp::ok()){
     auto generation=signal.pending.load(std::memory_order_acquire);
@@ -52,6 +54,7 @@ class ProtectionVoice {
     }
     if(!protecting&&offset>=size&&std::chrono::steady_clock::now()>=due){
      auto clip=operations.pop(seconds());
+     active=clip;
      switch(clip){
       case OperationClip::planner:data=operation_planner_pcm.data();size=operation_planner_pcm.size();break;
       case OperationClip::pose:data=operation_pose_pcm.data();size=operation_pose_pcm.size();break;
@@ -70,7 +73,10 @@ class ProtectionVoice {
      // on this robot with <=8000-byte, 250 ms chunks sharing one stream ID.
      const auto count=std::min(size_t(8000),size-offset);
      request.binary.assign(data+offset,data+offset+count);
-     pub->publish(request);offset+=count;if(protecting)published_chunks.fetch_add(1);
+     const auto begin=ns();
+     pub->publish(request);
+     if(!protecting)publications.push({active,offset,count,begin,ns()});
+     offset+=count;if(protecting)published_chunks.fetch_add(1);
      due=std::chrono::steady_clock::now()+std::chrono::microseconds(count*1000000/32000);
      if(offset==size&&protecting)published_generation.store(seen);
     }
@@ -84,6 +90,8 @@ class ProtectionVoice {
   }catch(...){failed.store(true);}
  }
  public:
+ struct Publication {OperationClip clip;size_t offset,bytes;uint64_t begin,end;};
+ Ring<Publication,64> publications;
  ProtectionVoiceSignal signal;
  std::atomic<uint64_t> published_generation{0};
  std::atomic<unsigned> published_chunks{0};

@@ -31,7 +31,7 @@ def embed_origin(value):
 
 def make_server(client, host='127.0.0.1', port=0, runtime_console_url=None, embed_origins=(), replay=None):
     replay = replay or ReplayConsole()
-    ancestors=' '.join(dict.fromkeys(embed_origin(value) for value in embed_origins)) or "'none'"
+    origins=tuple(value if value=='auto' else embed_origin(value) for value in embed_origins)
     assets=Path(__file__).parent/'static'
     link=''
     if runtime_console_url:
@@ -39,27 +39,28 @@ def make_server(client, host='127.0.0.1', port=0, runtime_console_url=None, embe
         if u.scheme not in ('http','https') or not u.hostname or u.username or u.password:
             raise ValueError('invalid runtime console URL')
         link='<a target="_blank" rel="noopener" href="'+html.escape(runtime_console_url,quote=True)+'">打开 OnboardMimic 遥操控制台 ↗</a>'
-    def pages(selected, version):
+    def pages(selected, version, parents=''):
         page=('''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>OnboardMimic Lab</title><link rel="stylesheet" href="/collection.css"><link rel="stylesheet" href="/lab.css">
     <body><main><h1>OnboardMimic Lab</h1><p data-zh="数采 · 数据管理" data-en="Collection · Dataset management">数采 · 数据管理</p>'''+link+'''
     <p id="runtime-state" role="status">正在读取遥操状态…</p>
+    <p id="lab-unsupported" class="operation-notice" role="status" hidden></p>
     <nav class="lab-tabs" role="tablist" aria-label="Lab"><button id="tab-collection" role="tab" aria-selected="true" aria-controls="collection-view" data-zh="数采" data-en="Collect">数采</button><button id="tab-replay" role="tab" aria-selected="false" aria-controls="replay-view" tabindex="-1" data-zh="回放" data-en="Replay">回放</button><span id="tab-recording" hidden data-zh="数采进行中" data-en="Recording in progress">数采进行中</span></nav>
     <div id="collection-view" role="tabpanel" aria-labelledby="tab-collection"><section id="collection-panel">'''+(selected/'collection-panel.html').read_text()+'''</section>
     <p data-zh="录制由独立服务管理，关闭或重启本页面不会结束录制。" data-en="Recording runs independently and continues when this page is closed or reloaded.">录制由独立服务管理，关闭或重启本页面不会结束录制。</p></div>
     <section id="replay-view" role="tabpanel" aria-labelledby="tab-replay" hidden>'''+(selected/'replay-panel.html').read_text()+'''</section></main>
-    <script src="/collection.js"></script><script src="/lab.js"></script><script src="/replay.js"></script><script src="/native-replay.js"></script></body></html>''').encode()
-        embedded=page.replace(b'<body>',('<body class="embedded" data-embed-origins="'+html.escape(' '.join(embed_origin(v) for v in embed_origins),quote=True)+'">').encode())
+    <script src="/support.js"></script><script src="/collection.js"></script><script src="/lab.js"></script><script src="/replay.js"></script><script src="/native-replay.js"></script></body></html>''').encode()
+        embedded=page.replace(b'<body>',('<body class="embedded" data-embed-origins="'+html.escape(parents,quote=True)+'">').encode())
         embedded=embedded.replace(('<h1>OnboardMimic Lab</h1><p data-zh="数采 · 数据管理" data-en="Collection · Dataset management">数采 · 数据管理</p>'+link).encode(),b'')
         return pin_assets(page.decode(),version).encode(),pin_assets(embedded.decode(),version).encode()
     token=secrets.token_urlsafe(32)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args): pass
-        def send(self,raw,status=200,mime='application/json',embeddable=False):
+        def send(self,raw,status=200,mime='application/json',parents=''):
             self.send_response(status);self.send_header('Content-Type',mime)
             self.send_header('Content-Length',str(len(raw)));self.send_header('Cache-Control','no-store')
             self.send_header('X-Content-Type-Options','nosniff')
-            self.send_header('Content-Security-Policy',"default-src 'self'; frame-ancestors "+(ancestors if embeddable else "'none'")+"; base-uri 'none'")
+            self.send_header('Content-Security-Policy',"default-src 'self'; frame-ancestors "+(parents or "'none'")+"; base-uri 'none'")
             self.send_header('Referrer-Policy','no-referrer')
             self.end_headers();self.wfile.write(raw)
         def send_file(self,path):
@@ -100,7 +101,10 @@ def make_server(client, host='127.0.0.1', port=0, runtime_console_url=None, embe
                     return self.send(pages(selected,version)[0],mime='text/html; charset=utf-8')
                 if self.path=='/embed':
                     selected,version=select_assets(assets,'lab/src/onboardmimic_lab/static',self.path)
-                    return self.send(pages(selected,version)[1],mime='text/html; charset=utf-8',embeddable=True)
+                    # Bind CSP and the postMessage allowlist to the same local IP.
+                    local='http://'+str(ipaddress.IPv4Address(self.connection.getsockname()[0]))+':8769'
+                    parents=' '.join(dict.fromkeys(local if v=='auto' else v for v in origins))
+                    return self.send(pages(selected,version,parents)[1],mime='text/html; charset=utf-8',parents=parents)
                 if self.path=='/api/deployment-assets':return self.reply(asset_status())
                 if self.path=='/api/session':return self.reply({'token':token})
                 if self.path=='/api/collection':return self.reply(client.status())
@@ -114,7 +118,7 @@ def make_server(client, host='127.0.0.1', port=0, runtime_console_url=None, embe
                     query=parse_qs(urlsplit(self.path).query)
                     path=replay.file(query.get('id',[''])[0],query.get('name',[''])[0])
                     return self.send_file(path)
-                names={'/collection.js':'text/javascript','/lab.js':'text/javascript','/collection.css':'text/css','/lab.css':'text/css','/replay.js':'text/javascript','/native-replay.js':'text/javascript'}
+                names={'/support.js':'text/javascript','/collection.js':'text/javascript','/lab.js':'text/javascript','/collection.css':'text/css','/lab.css':'text/css','/replay.js':'text/javascript','/native-replay.js':'text/javascript'}
                 route=urlsplit(self.path).path
                 if route in names:
                     selected,_=select_assets(assets,'lab/src/onboardmimic_lab/static',self.path)
@@ -148,7 +152,7 @@ def main():
     parser.add_argument('--collector-socket',type=Path,default=default_socket())
     parser.add_argument('--runtime-console-url',help='link to the separately managed motion console')
     parser.add_argument('--host',default='127.0.0.1');parser.add_argument('--port',type=int,default=8773)
-    parser.add_argument('--embed-origin',action='append',default=[],type=embed_origin,help='allowed parent origin for /embed; repeat for multiple origins; embedding disabled by default')
+    parser.add_argument('--embed-origin',action='append',default=[],type=lambda v: v if v=='auto' else embed_origin(v),help='exact parent origin or auto (same-device HTTP port 8769) for /embed; repeat for multiple origins; embedding disabled by default')
     parser.add_argument('--replay-root',type=Path,help='dataset root containing saved episodes')
     parser.add_argument('--simulation-config',type=Path,help='local simulation model/config JSON; omit to disable execution')
     parser.add_argument('--real-replay-config',type=Path,help='explicit OM gateway/token config for reference-plan v2 physical replay')

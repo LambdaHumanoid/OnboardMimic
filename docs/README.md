@@ -7,7 +7,11 @@ These guides describe the current source. OM and Lab share the root `VERSION`
 and run as independent services. Check the source, downloaded package and active
 installation identities and use the matching guide.
 
-当前版本 / Current release：[v0.2.1 — SONIC 新版本与手柄模式 / New SONIC versions and controller input](releases/v0.2.1.md)
+**Anchor 1** · [SkyDive 使用指南 / User guide](SKYDIVE.md) · [动作与 API / Actions and API](ANCHOR_SKYDIVE.md) · [相机 / Cameras](SKYDIVE_CAMERAS.md) · [末端 / End effectors](SKYDIVE_END_EFFECTORS.md) · [任务指引 / Task guide](SKYDIVE_GUIDE.md)
+
+[v0.3.0 · Anchor 1 + SkyDive](releases/v0.3.0.md)
+
+[双控制器安装 / Dual WBC setup](../onboardmimic/backends/anchor1/README.md) · [Anchor 1 数采与回放](../lab/README.md#anchor-1) · [Anchor 1 recording and replay](../lab/README_en.md#anchor-1)
 
 ## 安装与更新 / Installation and updates
 
@@ -31,7 +35,7 @@ Both platform wizards install OM and Lab by default; use `--no-lab` for OM only.
 - [Lab 数采、数据处理和回放 / Recording, processing and replay](../lab/docs/README.md)
 - 录制就绪条件 / Recording readiness：[中文](SONIC_RECORD_READY.md) · [English](SONIC_RECORD_READY_en.md)
 - 模式无关录制 / Mode-independent recording：[中文](SONIC_MODE_INDEPENDENT_RECORDING.md) · [English](SONIC_MODE_INDEPENDENT_RECORDING_en.md)
-- 真机回放协议 / Physical replay protocol：[中文](SONIC_REFERENCE_REPLAY.md) · [English](SONIC_REFERENCE_REPLAY_en.md)
+- SONIC 真机回放协议 / SONIC physical replay protocol：[中文](SONIC_REFERENCE_REPLAY.md) · [English](SONIC_REFERENCE_REPLAY_en.md)
 
 ## 架构与接口 / Architecture and interfaces
 
@@ -44,6 +48,8 @@ Both platform wizards install OM and Lab by default; use `--no-lab` for OM only.
 
 ## 发布说明 / Release notes
 
+- [v0.3.0 · Anchor 1 + SkyDive](releases/v0.3.0.md)
+- [v0.2.1 · SONIC 新版本与手柄模式 / New SONIC versions and controller input](releases/v0.2.1.md)
 - [v0.2.0 — 数采、回放与保护 / Data collection, replay and protection](releases/v0.2.0.md)
 
 ## 文档维护 / Documentation maintenance

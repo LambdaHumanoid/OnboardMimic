@@ -1,6 +1,7 @@
 """OM HTTP status adapter with explicit, signed Pose/Planner shortcut requests."""
 import json
 import secrets
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -19,6 +20,7 @@ class RuntimeStatus:
         if len(self.token) < 32: raise ValueError('invalid gateway token')
         self.client = 'oml-controller-'+secrets.token_hex(12)
         self.seq = 0
+        self._backend = (0., None)
 
     def call(self, path, payload=None):
         from urllib.error import HTTPError
@@ -36,7 +38,17 @@ class RuntimeStatus:
         return self.call('/api/notifications/recording', event)
 
     def controller(self):
-        return self.call('/api/controller')
+        value = self.call('/api/controller')
+        self._backend = (time.monotonic(), value.get('backend'))
+        return value
+
+    def shortcut_backend(self):
+        # Reuse the dashboard's status reads. Only discover the WBC separately
+        # when there is no dashboard. Button actions still check live authority.
+        updated, backend = self._backend
+        if time.monotonic() - updated < 2:
+            return backend
+        return self.controller().get('backend')
 
     def select_mode(self, mode):
         if mode not in ('planner', 'pose'):
@@ -48,13 +60,13 @@ class RuntimeStatus:
                          seq=self.seq, epoch=ticket['epoch'], ticket=ticket['ticket']))
 
     def __call__(self):
-        request = Request(self.url+'/api/controller', headers={'Authorization':'Bearer '+self.token})
-        with urlopen(request, timeout=1) as response: value = json.load(response)
+        value = self.controller()
         if not isinstance(value, dict): raise ValueError('invalid runtime status')
         # Do not forward control tickets, epochs or credentials into the Lab UI.
         result = {key:value[key] for key in ('state','input_mode','mode_switch_pending','pose_input_ready',
                 'pose_input_detail','telemetry','robot_id','backend','workflow_error','feedback_continuity') if key in value}
         if isinstance(value.get('lab'), dict):
             result['lab'] = {key:value['lab'][key] for key in
-                             ('record_ready', 'contract_sha256', 'session_id', 'reason', 'native_consumption_fresh', 'diagnostics', 'recording_validation') if key in value['lab']}
+                             ('record_ready', 'contract_sha256', 'session_id', 'reason', 'native_consumption_fresh', 'diagnostics', 'recording_validation',
+                              'recording_supported', 'replay_supported', 'backend_label', 'supported_wbcs') if key in value['lab']}
         return result

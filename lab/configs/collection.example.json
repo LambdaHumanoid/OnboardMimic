@@ -1,6 +1,6 @@
 {
   "root": "../data",
-  "capture_adapter": "sonic-native-v2",
+  "capture_adapter": "native-v2",
   "same_host": true,
   "controller_spec_file": "/replace/with/exported/controller-spec.json",
   "gateway": "http://127.0.0.1:18921",

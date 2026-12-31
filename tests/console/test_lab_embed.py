@@ -24,6 +24,23 @@ class LabEmbedTest(unittest.TestCase):
                     'http://host\n/embed', 'http://%68ost/embed', 'http://host\\evil/embed']:
             with self.subTest(url=url), self.assertRaises(ValueError): describe(url)
 
+    def test_auto_follows_local_socket_and_keeps_internal_calls_local(self):
+        from urllib.request import Request
+        console=Console(Mock(), Path('.'), lab_embed_url='auto')
+        server=make_server(console, host='0.0.0.0')
+        thread=threading.Thread(target=server.serve_forever,daemon=True)
+        thread.start()
+        try:
+            for ip in ('127.0.0.1','127.0.0.2'):
+                req=Request(f'http://{ip}:{server.server_port}/api/console-config',
+                            headers={'Host':'192.0.2.1:8769','X-Forwarded-Host':'invalid.test'})
+                with urlopen(req) as r:
+                    self.assertEqual(json.load(r)['lab_embed']['url'],f'http://{ip}:8773/embed')
+                    self.assertIn(f'frame-src http://{ip}:8773;',r.headers['Content-Security-Policy'])
+            self.assertEqual(console.lab_embed['origin'],'http://127.0.0.1:8773')
+        finally:
+            server.shutdown();server.server_close();thread.join()
+
     def test_http_config_has_no_gateway_or_lab_side_effects(self):
         backend=Mock(); runner=Mock()
         console=Console(backend, Path(__file__).resolve().parents[2]/'onboardmimic/console/static',

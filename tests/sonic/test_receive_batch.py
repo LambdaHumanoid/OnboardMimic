@@ -97,9 +97,9 @@ class ReceiverBatchTests(unittest.TestCase):
         class Poller:
             def register(self,*args): pass
             def poll(self,*args): return [(s,zmq.POLLIN) for s in sockets if s.queue]
-        published=[]
+        published=[]; demand_modes=[]
         class Publisher:
-            def __init__(self,*args): pass
+            def __init__(self,*args,on_demand): demand_modes.append(on_demand)
             def check(self): return []
             def submit(self,kind,sample): published.append(sample['index'])
             def close(self): pass
@@ -116,6 +116,7 @@ class ReceiverBatchTests(unittest.TestCase):
             r.run()
         self.assertIsNone(r.error)
         self.assertEqual(notifications,[(None,False),(1,False),(None,True),(None,False),(2,False)])
+        self.assertEqual(demand_modes,[False])
         self.assertEqual(published,[1,2])
         self.assertEqual([s['replay']['frame'] for s in r.replay_evidence],[0,1])
         self.assertEqual(r.join.last['timestamp_monotonic_ns'],a['at_ns'])

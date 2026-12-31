@@ -4,7 +4,11 @@ import re
 from urllib.parse import urlsplit, urlunsplit
 
 
-def describe(url=None):
+def describe(url=None, local_address='127.0.0.1'):
+    # Use the accepted socket's address for browser requests. Internal Lab
+    # requests stay on loopback, independent of Host and forwarded headers.
+    if url == 'auto':
+        url = 'http://' + str(ipaddress.IPv4Address(local_address)) + ':8773/embed'
     if not url:
         return {'enabled': False, 'url': None, 'origin': None, 'height_px': 540}
     if not isinstance(url, str) or any(ord(c) <= 32 or ord(c) >= 127 for c in url) or any(c in url for c in "\\\"'<>;"):

@@ -222,6 +222,24 @@ int main(int argc,char** argv){try{
    std::this_thread::sleep_for(std::chrono::milliseconds(2));
   }
  }catch(...){observer_fault=true;}});
+ // The log writer can stall during a window dump. Never service protection
+ // requests from that loop. The TX thread still owns the independent watchdog.
+ std::thread control;
+ if(protection)control=std::thread([&]{
+  try{
+   protection->serve([]{return rclcpp::ok();},[&](const J& request,const ucred& peer){
+    if(request.value("action",std::string{})=="operation_voice"){
+     if(peer.uid!=getuid()||request.at("protocol")!=1)throw std::runtime_error("unauthorized voice request");
+     return J{{"protocol",1},{"queued",voice&&voice->announce(request.at("clip").get<std::string>())}};
+    }
+    std::lock_guard<std::mutex> lock(shared.mutex);
+    return protection->handle(request,peer,shared.protection,shared.feedback,sonic_bridge::ns()/1e9);
+   });
+  }catch(...){
+   // Leave the protected motor writer running if the control socket fails.
+   protection->record_failure({{"at_ns",sonic_bridge::ns()},{"stage","listener"},{"error","worker_exit"}});
+  }
+ });
  // Logging owns all file I/O. Fixed SPSC queues drop diagnostics rather than
  // blocking control, and expose the drop count. No stack signals or /proc work
  // occur on the receiver/writer threads.
@@ -230,15 +248,16 @@ int main(int argc,char** argv){try{
  events<<start.dump()<<'\n';std::cout<<start.dump()<<std::endl;
  std::deque<Sample> history;uint64_t last_log=0,window_until=0,last_trigger=0;std::array<uint64_t,2> max_gap{},max_wall{},max_lock{},max_valid_age{};int last_state=-1,last_protection_phase=0;bool intrusion_reported=false,observer_error_reported=false;
  while(rclcpp::ok()){
-  if(protection)protection->serve_once([&](const J& request,const ucred& peer){
-   if(request.value("action",std::string{})=="operation_voice"){
-    if(peer.uid!=getuid()||request.at("protocol")!=1)throw std::runtime_error("unauthorized voice request");
-    return J{{"protocol",1},{"queued",voice&&voice->announce(request.at("clip").get<std::string>())}};
-   }
-   std::lock_guard<std::mutex> lock(shared.mutex);
-   return protection->handle(request,peer,shared.protection,shared.feedback,sonic_bridge::ns()/1e9);
-  });
   uint64_t now=sonic_bridge::ns();Sample x;
+  if(voice){
+   sonic_bridge::ProtectionVoice::Publication audio;
+   while(voice->publications.pop(audio)){
+    const char* names[]={"none","planner","pose","start","stop"};
+    events<<J({{"event","operation_voice_publish"},{"clip",names[static_cast<size_t>(audio.clip)]},
+               {"offset",audio.offset},{"bytes",audio.bytes},{"start_ns",audio.begin},
+               {"end_ns",audio.end},{"drops",voice->publications.dropped.load()}}).dump()<<'\n';
+   }
+  }
   for(auto* ring:{&rx_ring,&tx_ring})while(ring->pop(x)){
    size_t k=x.kind;max_gap[k]=std::max(max_gap[k],x.gap);max_wall[k]=std::max(max_wall[k],x.wall);max_lock[k]=std::max(max_lock[k],x.lock);
    if(x.valid&&x.at>x.valid)max_valid_age[k]=std::max(max_valid_age[k],x.at-x.valid);
@@ -276,6 +295,7 @@ int main(int argc,char** argv){try{
   }
   std::this_thread::sleep_for(std::chrono::milliseconds(10));
  }
+ if(control.joinable())control.join();
  receiver.join();writer.join();feedback.join();observer.join();close(udp);
  events<<J({{"event","native_bridge_stop"},{"received",received.load()},{"dds_writes",writes.load()}}).dump()<<std::endl;
  for(auto error:{rx_error,tx_error,feedback_error})if(error)std::rethrow_exception(error);

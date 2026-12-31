@@ -17,8 +17,35 @@ class ConsoleTest(unittest.TestCase):
   headers={'Content-Type':'application/json'}
   if token:headers['X-Control-Token']=self.c.token
   return urlopen(Request(self.url+path,data=json.dumps(data).encode(),headers=headers),timeout=3)
+ def test_installed_profile_filters_platform_and_pairs(self):
+  from unittest.mock import patch
+  self.backend.follow_selection=True
+  for profile,expected in [('sonic',{'sonic'}),('anchor1',{'anchor1'}),('both',{'sonic','anchor1'})]:
+   with patch.dict('os.environ',OM_WBC_PROFILE=profile),patch('onboardmimic.core.backend_selection.selection_path',return_value=Path(self.tmp.name)/'selection'):
+    with urlopen(self.url+'/api/platform') as r:platform=json.load(r)
+    self.assertEqual({b['id'] for b in platform['backends']},expected)
+    self.assertEqual({b['backend_id'] for b in platform['pairs']},expected)
+    self.assertIn(platform['selected']['backend_id'],expected)
+ def test_sky_action_and_session(self):
+  status=dict(backend='anchor1',input_mode='skydive',skydive=dict(revision='a-2',ready=True,busy=False))
+  self.backend.status.return_value=self.backend.command.return_value=status
+  body=dict(action='left_open',revision='a-1')
+  with self.assertRaises(HTTPError):self.post('/api/action',body,False)
+  with self.assertRaises(HTTPError):self.post('/api/action',dict(body,speed=30))
+  self.backend.command.assert_not_called()
+  with self.post('/api/action',body) as r:self.assertEqual(json.load(r)['revision'],'a-2')
+  self.backend.command.assert_called_once_with('page_action',operation='left_open',revision='a-1')
+  with urlopen(Request(self.url+'/api/actions',headers={'Authorization':'Bearer '+self.c.token})) as r:
+   self.assertEqual(json.load(r)['revision'],'a-2')
+ def test_shortcut_requires_session_and_only_sets_enabled(self):
+  request=dict(action='mode_shortcut',enabled=True)
+  with self.assertRaises(HTTPError):
+   self.post('/api/controller',request,False)
+  self.backend.command.assert_not_called()
+  with self.post('/api/controller',request):pass
+  self.backend.command.assert_called_once_with('mode_shortcut',enabled=True)
  def test_get_never_connects_or_moves(self):
-  for path in ('/api/session','/api/controller','/','/real'):
+  for path in ('/api/session','/api/controller','/','/real','/sim'):
    with urlopen(self.url+path) as r:content=r.read()
   self.backend.command.assert_not_called();self.backend.control.assert_not_called()
   self.assertTrue(all(c.args[0][2]=='show' for c in self.runner.call_args_list))
@@ -47,8 +74,27 @@ class ConsoleTest(unittest.TestCase):
     self.post(route,{'robot_id':'unitree_g1','backend_id':'sonic'})
    self.assertEqual(error.exception.code,404);error.exception.close()
   self.runner.assert_not_called();self.backend.command.assert_not_called();self.backend.control.assert_not_called()
+ def test_reference_wbcs_preview_raw_pico_without_control_requests(self):
+  import time
+  runs=Path(self.tmp.name)/'pico';live=runs/'live';live.mkdir(parents=True)
+  self.c.pico_runs=runs
+  pose=[0,1,0,0,0,0,1]
+  record=dict(updated_at_unix=time.time(),data_source='sdk',receiver_running=True,
+              streams=dict(body=dict(fresh=True,age_ms=0,payload=[pose]*24,unique_frame_hz=82,source_timestamp_ns=123)))
+  path=live/'status.json';path.write_text(json.dumps(record))
+  for backend in ('anchor1',):
+   self.backend.status.return_value.update(backend=backend,pose_skeleton=dict(source='sonic_smpl',available=True))
+   with urlopen(self.url+'/api/input/skeleton') as response:value=json.load(response)
+   self.assertTrue(value['available']);self.assertEqual(value['source'],'pico_raw')
+   self.assertEqual(value['body_hz'],82);self.assertEqual(value['joints'],[pose]*24)
+  record['updated_at_unix']=time.time()-3;path.write_text(json.dumps(record))
+  self.assertFalse(self.c.pico_skeleton()['available'])
+  self.assertEqual(self.c.pico_skeleton()['joints'],[])
+  self.backend.status.return_value.update(backend='sonic',pose_skeleton=None)
+  self.assertEqual(self.c.pico_skeleton()['source'],'sonic_smpl')
+  self.backend.command.assert_not_called();self.backend.control.assert_not_called()
  def test_mobile_routes_are_read_only(self):
-  for path in ('/remote','/real/remote','/mobile.css'):
+  for path in ('/remote','/real/remote','/sim/remote','/mobile.css'):
    with urlopen(self.url+path) as response:self.assertEqual(response.status,200)
   self.backend.command.assert_not_called();self.backend.control.assert_not_called()
  def test_skeleton_uses_runtime_packet_preview_only(self):
@@ -162,4 +208,23 @@ class ConsoleTest(unittest.TestCase):
    self.assertFalse(self.c.pico_status()['ready'])
    sample['data_source']='replay';p.write_text(json.dumps(sample));self.assertFalse(self.c.pico_status()['connected'])
    sample.update(data_source='sdk',updated_at_unix=time.time()-10);p.write_text(json.dumps(sample));self.assertFalse(self.c.pico_status()['connected'])
+ def test_skydive_display(self):
+  from unittest.mock import patch
+  def config():
+   with urlopen(self.url+'/api/skydive-config') as response:return json.load(response)
+  with patch.dict('os.environ',OM_RGBD_DIR='',OM_LEFT_WRIST_DIR='',OM_SKYDIVE_GUIDE=''):
+   default=config()
+   self.assertTrue(default['example'])
+   self.assertEqual(default['cameras'],[])
+   self.assertEqual(set(default['guide']),{'zh-CN','en'})
+   guide=Path(self.tmp.name)/'guide.json'
+   with patch.dict('os.environ',OM_LEFT_WRIST_DIR=self.tmp.name,OM_SKYDIVE_GUIDE=str(guide)):
+    guide.write_text('{"en":{"goal":"Test","ignored":"private"}}')
+    self.assertEqual(config(),dict(example=False,cameras=['left_wrist','left_wrist_depth'],
+        guide={'en':dict(goal='Test',steps=[],tips=[],important='')}))
+    for bad in ('{','{"en":{"goal":"Test","tips":"wrong"}}',' '*65537):
+     guide.write_text(bad)
+     self.assertEqual(config()['guide'],{})
+  self.backend.command.assert_not_called()
+  self.backend.status.assert_not_called()
 if __name__=='__main__':unittest.main()

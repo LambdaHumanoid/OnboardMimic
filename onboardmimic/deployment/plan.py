@@ -41,6 +41,10 @@ def impact(before, after):
     services=set();native=set();unknown=[];static=False
     for n in changed:
         if n.startswith(STATIC):static=True
+        elif n=='onboardmimic/inputs/pico/static/pico-skeleton.js':
+            # Served by Console through tracking.preview_script(), not imported
+            # by runtime/receiver. Relocate Console to the complete candidate.
+            services.add('console')
         elif n.startswith(('docs/','lab/docs/','tests/','lab/tests/','.github/')) or n in ('README.md',):pass
         elif n.startswith(SONIC):
             native.update(('sonic','bridge'));services.update(('runtime','bridge','primary','standby'))

@@ -29,8 +29,11 @@ def request(url, token=None):
 def guard(plan, controller, collection=None, simulation=None, bridge_active=False):
     if 'console' in plan.get('services',[]) and controller.get('lease_remaining_ms',0)>0:
         raise ValueError('Release active operator control before console restart')
-    if plan['requires_replay_idle'] and controller.get('execution',{}).get('state') not in ('empty','loaded','completed','stopped','failed'):
-        raise ValueError('Replay must be idle before service restart')
+    if plan['requires_replay_idle']:
+        execution = controller.get('execution')
+        unsupported = execution is None and controller.get('lab',{}).get('replay_supported') is False
+        if not unsupported and (execution or {}).get('state') not in ('empty','loaded','completed','stopped','failed'):
+            raise ValueError('Replay must be idle before service restart')
     if plan['requires_capture_idle']:
         if not collection or collection.get('state') not in ('idle','failed','review','saved','discarded'):
             raise ValueError('Capture must be idle before service restart')

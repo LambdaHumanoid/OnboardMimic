@@ -55,6 +55,56 @@ class UnifiedInstallTest(unittest.TestCase):
             m['wait_lab'].assert_called_once()
             m['show_urls'].assert_called_once_with('local','http://127.0.0.1:8769')
 
+    def test_anchor_only_uses_protection_without_lab(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(wizard.wbc_profiles,'prepare') as prepare:
+            home,root,m=self.environment(d)
+            wizard.main(['--yes','--wbc','anchor1','--no-lab'])
+            prepare.assert_called_once()
+            self.assertIn('--wbc=anchor1',m['run'].call_args_list[0].args[0])
+            m['install_dependencies'].assert_not_called()
+            units=home/'.config/systemd/user'
+            socket=str(home/'.config/onboardmimic/protection/control.sock')
+            runtime=(units/'onboardmimic.service.d/85-om-wbc.conf').read_text()
+            self.assertIn('OM_WBC_PROFILE=anchor1',runtime)
+            self.assertIn('OM_WBC_PROTECTION_SOCKET='+socket,runtime)
+            self.assertIn('OM_ANCHOR_CONFIG=',runtime)
+            self.assertIn('ONBOARDMIMIC_EXPERIMENTAL_PROTECTION_SOCKET='+socket,
+                          (units/'onboardmimic-bridge.service.d/85-om-wbc.conf').read_text())
+            self.assertIn('OM_WBC_PROFILE=anchor1',(units/'onboardmimic-console.service.d/85-om-wbc.conf').read_text())
+
+    def test_anchor_only_installs_recording_by_default(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(wizard.wbc_profiles,'prepare'):
+            home,root,m=self.environment(d)
+            wizard.main(['--yes','--wbc','anchor1'])
+            units=home/'.config/systemd/user'
+            self.assertIn('OM_SONIC_NATIVE_RECEIVER=1',(units/'onboardmimic.service.d/90-lab.conf').read_text())
+            self.assertIn('OM_WBC_PROFILE=anchor1',(units/'onboardmimic.service.d/85-om-wbc.conf').read_text())
+            m['install_dependencies'].assert_called_once()
+
+    def test_both_keeps_lab_replay_and_rejects_custom_override(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(wizard.wbc_profiles,'prepare') as prepare:
+            home,root,m=self.environment(d)
+            wizard.main(['--yes','--wbc','both','--configure-only'])
+            prepare.assert_called_once()
+            unit=home/'.config/systemd/user/onboardmimic.service.d'
+            path=unit/'85-om-wbc.conf'
+            self.assertIn('OM_WBC_PROFILE=both',path.read_text())
+            self.assertNotIn('PROTECTION_SOCKET',path.read_text())
+            self.assertIn('--enable-reference-replay',(unit/'90-lab.conf').read_text())
+            wizard.main(['--yes','--wbc','both','--configure-only'])
+            path.write_text(path.read_text()+'Environment=CUSTOM=1\n')
+            with self.assertRaisesRegex(ValueError,'Custom WBC'):
+                wizard.main(['--yes','--wbc','both','--configure-only'])
+            self.assertIn('CUSTOM=1',path.read_text())
+
+    def test_anchor_failure_blocks_service_install(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(wizard.wbc_profiles,'prepare',side_effect=ValueError('deadline')):
+            home,root,m=self.environment(d)
+            with self.assertRaisesRegex(ValueError,'deadline'):
+                wizard.main(['--yes','--configure-only','--wbc','both'])
+            m['install'].assert_not_called()
+            m['run'].assert_not_called()
+
     def test_om_only_omits_lab(self):
         with tempfile.TemporaryDirectory() as d:
             home,root,m=self.environment(d)
@@ -92,8 +142,8 @@ class UnifiedInstallTest(unittest.TestCase):
             home,root,m=self.environment(d)
             wizard.main(['--yes','--configure-only','--access','lan','--origin','http://10.0.0.8:8769'])
             text=(home/'.config/systemd/user/onboardmimic-lab-console.service').read_text()
-            self.assertIn('--host 0.0.0.0',text);self.assertIn('http://10.0.0.8:8769',text)
-            self.assertIn('http://10.0.0.8:8773/embed',(home/'.config/systemd/user/onboardmimic-console.service.d/90-lab.conf').read_text())
+            self.assertIn('--host 0.0.0.0',text);self.assertIn('--embed-origin "auto"',text)
+            self.assertIn('ONBOARDMIMIC_LAB_EMBED_URL=auto',(home/'.config/systemd/user/onboardmimic-console.service.d/90-lab.conf').read_text())
 
     def test_existing_bridge_endpoint_conflict_stops_before_dependencies(self):
         with tempfile.TemporaryDirectory() as d:
